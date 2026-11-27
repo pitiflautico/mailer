@@ -39,6 +39,10 @@ class SendService
         $mailbox = $this->localMailbox($account->email);
 
         // Only accounts that are mailboxes of THIS server are subject to its daily limits.
+        if ($mailbox && (! $mailbox->is_active || ! $mailbox->can_send)) {
+            throw new ApiException('Este buzón no tiene permiso para enviar ("Puede Enviar" está desactivado en el panel).', 403);
+        }
+
         if ($mailbox && ! $mailbox->canSendEmail()) {
             throw new ApiException('Has alcanzado el límite diario de envíos de este buzón.', 429);
         }

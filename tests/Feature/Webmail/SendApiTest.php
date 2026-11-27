@@ -272,6 +272,15 @@ class SendApiTest extends WebmailApiTestCase
         $this->assertCount(1, $this->sender->sent);
     }
 
+    public function test_mailbox_without_send_permission_says_so_instead_of_daily_limit(): void
+    {
+        $this->folder(FolderRole::Sent);
+        $this->localMailbox(limit: 100)->update(['can_send' => false]);
+
+        $this->send([])->assertStatus(403)->assertJsonPath('message', fn ($m) => str_contains($m, 'Puede Enviar'));
+        $this->assertCount(0, $this->sender->sent);
+    }
+
     public function test_external_account_has_no_daily_limit(): void
     {
         $this->folder(FolderRole::Sent);
