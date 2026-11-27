@@ -47,4 +47,19 @@ return [
 
     'connect_timeout' => (int) env('WEBMAIL_CONNECT_TIMEOUT', 15),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Compose / send limits
+    |--------------------------------------------------------------------------
+    */
+
+    'compose' => [
+        // Total size of all attachments of one message, in MB.
+        'max_attachments_mb' => (int) env('WEBMAIL_MAX_ATTACHMENTS_MB', 25),
+        // to + cc + bcc per message.
+        'max_recipients' => (int) env('WEBMAIL_MAX_RECIPIENTS', 100),
+        // Sends per minute per user.
+        'send_per_minute' => (int) env('WEBMAIL_SEND_PER_MINUTE', 30),
+    ],
+
 ];

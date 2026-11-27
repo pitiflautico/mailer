@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Webmail\Data\FolderRole;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** Cached remote folder. A folder without a role is a user label. */
 class MailFolder extends Model
 {
+    use HasFactory;
+
     protected $fillable = [
         'path', 'name', 'delimiter', 'role', 'uid_validity', 'uid_next',
         'last_synced_uid', 'total_count', 'unseen_count', 'synced_at',
