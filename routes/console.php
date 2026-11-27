@@ -21,3 +21,7 @@ Schedule::command('mailcore:process-warmup')
 Schedule::call(function () {
     WarmupSchedule::where('status', 'active')->get()->each->advanceDay();
 })->dailyAt('00:05')->name('warmup-advance-day')->withoutOverlapping();
+
+// Webmail: refresh every connected account's cache. Dispatches one unique
+// SyncAccount job per account (they run inline when QUEUE_CONNECTION=sync).
+Schedule::command('webmail:sync')->everyMinute()->withoutOverlapping();
