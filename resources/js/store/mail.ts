@@ -268,7 +268,7 @@ function buildUndo(action: MessageAction, rows: ConversationSummary[], folders: 
     if (!['archive', 'trash', 'spam', 'not_spam'].includes(action) || rows.length === 0) return null;
     return () => {
         const byAccount = new Map<ID, ID[]>();
-        for (const row of rows) byAccount.set(row.account_id, [...(byAccount.get(row.account_id) ?? []), row.id]);
+        for (const row of rows) byAccount.set(row.account_id, [...(byAccount.get(row.account_id) ?? []), ...(row.message_ids ?? [row.id])]);
         void (async () => {
             try {
                 await Promise.all(

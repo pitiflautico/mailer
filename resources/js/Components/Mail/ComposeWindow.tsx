@@ -81,7 +81,7 @@ export function ComposeWindow({ model }: { model: ComposeWindowModel }) {
         const run = api
             .saveDraft(body, latest.current.files)
             .then(({ id }) => {
-                draftId.current = id;
+                draftId.current = id ?? undefined;
                 setStatus('saved');
             })
             .catch(() => {

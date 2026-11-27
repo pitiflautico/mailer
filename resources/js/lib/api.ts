@@ -64,7 +64,7 @@ export interface MailApi {
     deleteLabel(folderId: ID): Promise<void>;
 
     send(payload: ComposePayload, attachments: File[]): Promise<void>;
-    saveDraft(payload: ComposePayload, attachments: File[]): Promise<{ id: ID }>;
+    saveDraft(payload: ComposePayload, attachments: File[]): Promise<{ id: ID | null }>;
     deleteDraft(id: ID): Promise<void>;
     contacts(q: string): Promise<MailAddress[]>;
 }

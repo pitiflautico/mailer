@@ -11,6 +11,9 @@ export function labelColor(name: string): string {
     return LABEL_COLORS[hash % LABEL_COLORS.length];
 }
 
+/** Every message id of the conversations (the server acts per message). */
+export const messageIdsOf = (rows: ConversationSummary[]): ID[] => [...new Set(rows.flatMap((c) => c.message_ids ?? [c.id]))];
+
 export type FolderTarget = { role: FolderRole } | { labelName: string } | { folderId: ID };
 
 function resolveFolder(folders: Folder[], accountId: ID, target: FolderTarget): Folder | undefined {
@@ -36,8 +39,7 @@ export async function actOnConversations(
     const text = options.quiet ? undefined : successText(action, conversations.length);
 
     if (!target) {
-        const ids = conversations.map((c) => c.id);
-        return useMail.getState().perform({ conversationIds: ids, messageIds: ids, action, successText: text });
+        return useMail.getState().perform({ conversationIds: conversations.map((c) => c.id), messageIds: messageIdsOf(conversations), action, successText: text });
     }
 
     const { folders } = useMail.getState();
@@ -53,10 +55,9 @@ export async function actOnConversations(
             skipped += rows.length;
             continue;
         }
-        const ids = rows.map((c) => c.id);
         const moved = action === 'move' && first && !options.quiet ? `${conversations.length === 1 ? 'Conversación movida' : `${conversations.length} conversaciones movidas`} a ${folder.name}` : undefined;
         first = false;
-        results.push(await useMail.getState().perform({ conversationIds: ids, messageIds: ids, action, targetFolderId: folder.id, successText: moved }));
+        results.push(await useMail.getState().perform({ conversationIds: rows.map((c) => c.id), messageIds: messageIdsOf(rows), action, targetFolderId: folder.id, successText: moved }));
     }
     if (skipped > 0) {
         useUi.getState().toast(`${skipped} ${skipped === 1 ? 'conversación' : 'conversaciones'} de otra cuenta no tienen esa carpeta o etiqueta.`, { kind: 'error' });

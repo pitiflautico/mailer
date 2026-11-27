@@ -35,6 +35,7 @@ function toSummary(group: MockMessage[], folders: Folder[]): ConversationSummary
         snippet: latest.text.slice(0, 140),
         participants,
         message_count: group.length,
+        message_ids: sorted.map((m) => m.id),
         date: latest.date,
         is_seen: group.every((m) => m.is_seen),
         is_flagged: group.some((m) => m.is_flagged),
@@ -89,19 +90,9 @@ export function createMockApi(options: { latency?: number; now?: number } = {}):
         return true;
     }
 
-    /** Ids of the message plus its siblings living in the same folder (like a real conversation action). */
+    /** Like the real backend: actions touch exactly the message ids they are given. */
     function expand(ids: ID[]): MockMessage[] {
-        const out = new Map<ID, MockMessage>();
-        for (const id of ids) {
-            const m = state.messages.find((x) => x.id === id);
-            if (!m) continue;
-            for (const sibling of state.messages) {
-                if (sibling.account_id === m.account_id && sibling.thread_key === m.thread_key && sibling.folder_id === m.folder_id) {
-                    out.set(sibling.id, sibling);
-                }
-            }
-        }
-        return [...out.values()];
+        return ids.map((id) => state.messages.find((x) => x.id === id)).filter((m): m is MockMessage => !!m);
     }
 
     function toDetail(m: MockMessage, showImages: boolean): MessageDetail {
