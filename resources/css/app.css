@@ -4,7 +4,7 @@
 
 /* Design tokens modelled on Gmail's layout language (not its branding). */
 @theme {
-    --font-sans: "Roboto", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-sans: "Google Sans", Roboto, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     --color-surface: #f6f8fc;
     --color-panel: #ffffff;
     --color-ink: #1f1f1f;
@@ -14,6 +14,23 @@
     --color-row-hover: #f2f6fc;
     --color-row-unread: #ffffff;
     --color-row-read: #f2f6fc;
+    --color-signin-bg: #f0f4f9;
+    --color-field-border: #747775;
+    --color-danger: #b3261e;
+}
+
+.material-symbols-outlined {
+    font-family: "Material Symbols Outlined";
+    font-weight: normal;
+    font-style: normal;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    white-space: nowrap;
+    direction: ltr;
+    -webkit-font-smoothing: antialiased;
+    font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
 }
 
 /* ---- webmail UI (branch D) ---- */

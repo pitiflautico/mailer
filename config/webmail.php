@@ -51,4 +51,43 @@ return [
     // Falls back to the host of APP_URL when empty.
     'mailcore_host' => env('WEBMAIL_MAILCORE_HOST'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Cache synchronisation
+    |--------------------------------------------------------------------------
+    |
+    | initial_messages: a folder's first sync only pulls roughly the newest N
+    |   messages (derived from UIDNEXT); older mail is not downloaded.
+    | batch_size: headers fetched per round trip.
+    | flag_window: how many of the newest cached messages per folder get their
+    |   flags re-checked (and expunge detection) on every pass.
+    | snippets_per_pass / snippet_max_size: previews are built from the body, so
+    |   each pass fetches at most N bodies of messages up to this many bytes;
+    |   everything else is filled lazily when the message is opened.
+    |
+    */
+
+    'sync' => [
+        'initial_messages' => (int) env('WEBMAIL_SYNC_INITIAL', 500),
+        'batch_size' => (int) env('WEBMAIL_SYNC_BATCH', 200),
+        'flag_window' => (int) env('WEBMAIL_SYNC_FLAG_WINDOW', 300),
+        'snippets_per_pass' => (int) env('WEBMAIL_SYNC_SNIPPETS', 20),
+        'snippet_max_size' => (int) env('WEBMAIL_SYNC_SNIPPET_MAX_SIZE', 262144),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Compose / send limits
+    |--------------------------------------------------------------------------
+    */
+
+    'compose' => [
+        // Total size of all attachments of one message, in MB.
+        'max_attachments_mb' => (int) env('WEBMAIL_MAX_ATTACHMENTS_MB', 25),
+        // to + cc + bcc per message.
+        'max_recipients' => (int) env('WEBMAIL_MAX_RECIPIENTS', 100),
+        // Sends per minute per user.
+        'send_per_minute' => (int) env('WEBMAIL_SEND_PER_MINUTE', 30),
+    ],
+
 ];
