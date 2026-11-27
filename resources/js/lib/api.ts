@@ -75,8 +75,16 @@ export function attachmentUrl(messageId: ID, index: number): string {
     return `${BASE}/messages/${messageId}/attachments/${index}`;
 }
 
-function csrfToken(): string {
-    return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
+/**
+ * CSRF header for the current session. Laravel refreshes the XSRF-TOKEN cookie
+ * on every response, while the <meta> tag is only rendered on the first full
+ * page load and goes stale when login regenerates the session (Inertia does
+ * not reload the blade). Prefer the cookie; fall back to the meta tag.
+ */
+export function csrfHeaders(): Record<string, string> {
+    const cookie = document.cookie.split('; ').find((c) => c.startsWith('XSRF-TOKEN='));
+    if (cookie) return { 'X-XSRF-TOKEN': decodeURIComponent(cookie.slice('XSRF-TOKEN='.length)) };
+    return { 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' };
 }
 
 function firstError(errors: Record<string, string[]>): string | null {
@@ -116,7 +124,7 @@ async function request<T>(method: string, path: string, body?: unknown, query?: 
     const headers: Record<string, string> = {
         Accept: 'application/json',
         'X-Requested-With': 'XMLHttpRequest',
-        'X-CSRF-TOKEN': csrfToken(),
+        ...csrfHeaders(),
     };
     let payload: BodyInit | undefined;
     if (body instanceof FormData) {

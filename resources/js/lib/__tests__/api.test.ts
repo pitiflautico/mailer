@@ -23,6 +23,16 @@ describe('http api client', () => {
         expect(init.credentials).toBe('same-origin');
     });
 
+    it('prefers the fresh XSRF-TOKEN cookie over a stale meta tag (session regenerated at login)', async () => {
+        document.cookie = 'XSRF-TOKEN=fresh%3D%3D; path=/';
+        fetchMock.mockResolvedValue(json([]));
+        await httpApi.accounts();
+        const init = fetchMock.mock.calls[0][1];
+        expect(init.headers['X-XSRF-TOKEN']).toBe('fresh==');
+        expect(init.headers['X-CSRF-TOKEN']).toBeUndefined();
+        document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+    });
+
     it('builds the conversations query and skips empty params', async () => {
         fetchMock.mockResolvedValue(json({ data: [], next_cursor: null }));
         await httpApi.conversations({ view: 'inbox', account_id: 2, q: '', cursor: 'abc' });
