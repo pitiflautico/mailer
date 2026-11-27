@@ -3,17 +3,17 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\MailboxResource\Pages;
-use App\Models\Mailbox;
 use App\Models\Domain;
-use App\Models\WarmupSchedule;
+use App\Models\Mailbox;
+use App\Services\Quota\QuotaReadException;
+use App\Services\Quota\QuotaSynchronizer;
 use App\Services\WarmupService;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Filament\Notifications\Notification;
-use Illuminate\Support\Str;
 
 class MailboxResource extends Resource
 {
@@ -41,8 +41,7 @@ class MailboxResource extends Resource
                             ->required()
                             ->searchable()
                             ->reactive()
-                            ->afterStateUpdated(fn ($state, callable $set, $get) =>
-                                $set('email', $get('local_part') ? $get('local_part') . '@' . Domain::find($state)?->name : '')
+                            ->afterStateUpdated(fn ($state, callable $set, $get) => $set('email', $get('local_part') ? $get('local_part').'@'.Domain::find($state)?->name : '')
                             ),
 
                         Forms\Components\TextInput::make('local_part')
@@ -54,7 +53,7 @@ class MailboxResource extends Resource
                             ->afterStateUpdated(function ($state, callable $set, $get) {
                                 $domain = Domain::find($get('domain_id'));
                                 if ($domain) {
-                                    $set('email', $state . '@' . $domain->name);
+                                    $set('email', $state.'@'.$domain->name);
                                 }
                             })
                             ->helperText('Parte local del email (antes del @)'),
@@ -170,19 +169,25 @@ class MailboxResource extends Resource
 
                 Tables\Columns\TextColumn::make('quota_mb')
                     ->label('Cuota')
-                    ->formatStateUsing(fn ($record) =>
-                        $record->used_mb . ' / ' . $record->quota_mb . ' MB'
-                    )
-                    ->badge()
-                    ->color(fn ($record) =>
-                        $record->getQuotaUsagePercentage() > 90 ? 'danger' :
-                        ($record->getQuotaUsagePercentage() > 75 ? 'warning' : 'success')
-                    ),
+                    ->html()
+                    ->formatStateUsing(function (Mailbox $record): string {
+                        $pct = min(100, $record->getQuotaUsagePercentage());
+                        $color = match (true) {
+                            $pct > 90 => '#dc2626',
+                            $pct > 75 => '#d97706',
+                            default => '#16a34a',
+                        };
+                        $label = e("{$record->used_mb} / {$record->quota_mb} MB ({$pct}%)");
+
+                        return '<div style="min-width:9rem">'
+                            .'<div style="height:6px;border-radius:3px;background:#e5e7eb;overflow:hidden">'
+                            ."<div style=\"height:100%;width:{$pct}%;background:{$color}\"></div></div>"
+                            ."<div style=\"font-size:.75rem;margin-top:2px\">{$label}</div></div>";
+                    }),
 
                 Tables\Columns\TextColumn::make('daily_send_count')
                     ->label('Envíos Hoy')
-                    ->formatStateUsing(fn ($record) =>
-                        $record->daily_send_count . ' / ' . $record->daily_send_limit
+                    ->formatStateUsing(fn ($record) => $record->daily_send_count.' / '.$record->daily_send_limit
                     )
                     ->badge()
                     ->color('info'),
@@ -205,7 +210,7 @@ class MailboxResource extends Resource
                     ->label('Warmup')
                     ->state(function (Mailbox $record): string {
                         $schedule = $record->warmupSchedules()->latest()->first();
-                        if (!$schedule) {
+                        if (! $schedule) {
                             return 'Sin warmup';
                         }
                         if ($schedule->status === 'active') {
@@ -214,12 +219,16 @@ class MailboxResource extends Resource
                         if ($schedule->status === 'completed') {
                             return '✓ Completado';
                         }
+
                         return ucfirst($schedule->status);
                     })
                     ->badge()
                     ->color(function (Mailbox $record): string {
                         $schedule = $record->warmupSchedules()->latest()->first();
-                        if (!$schedule) return 'gray';
+                        if (! $schedule) {
+                            return 'gray';
+                        }
+
                         return match ($schedule->status) {
                             'active' => 'warning',
                             'completed' => 'success',
@@ -274,7 +283,7 @@ class MailboxResource extends Resource
                         ->label('Iniciar Warmup')
                         ->icon('heroicon-o-fire')
                         ->color('warning')
-                        ->visible(fn (Mailbox $record) => !$record->warmupSchedules()->whereIn('status', ['active'])->exists())
+                        ->visible(fn (Mailbox $record) => ! $record->warmupSchedules()->whereIn('status', ['active'])->exists())
                         ->form([
                             Forms\Components\TextInput::make('days')
                                 ->label('Duración (días)')
@@ -346,6 +355,28 @@ class MailboxResource extends Resource
                     ->label('Warmup')
                     ->icon('heroicon-o-fire')
                     ->color('warning'),
+
+                Tables\Actions\Action::make('refresh_quota')
+                    ->label('Actualizar cuota')
+                    ->icon('heroicon-o-arrow-path')
+                    ->action(function (Mailbox $record) {
+                        try {
+                            $usage = app(QuotaSynchronizer::class)->sync($record);
+                        } catch (QuotaReadException $e) {
+                            // In production PHP-FPM cannot run doveadm (no privileges): the cron does it.
+                            Notification::make()
+                                ->title('No se pudo leer la cuota')
+                                ->body('Desde el panel web puede no haber permisos para doveadm; el cron (mailcore:sync-quotas) la actualiza. '.$e->getMessage())
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
+                        $usage === null
+                            ? Notification::make()->title('Sin datos de cuota')->body('El lector de cuota no está activo o el servidor no conoce este buzón.')->warning()->send()
+                            : Notification::make()->title('Cuota actualizada')->body("{$record->email}: {$usage->usedMb()} MB usados")->success()->send();
+                    }),
 
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make(),
