@@ -54,8 +54,11 @@ async function flush(entry: Pending): Promise<void> {
     if (!pending.delete(entry)) return;
     try {
         await api.send(entry.payload, entry.files);
-        void useMail.getState().refreshFolders();
-        if (['sent', 'drafts'].includes(useMail.getState().route.view)) void useMail.getState().loadList({ silent: true });
+        // The Sent copy is already cached by the server; syncing the account also
+        // brings in anything delivered back to it (mail to yourself, auto-replies).
+        const mail = useMail.getState();
+        const account = mail.accounts.filter((a) => a.id === entry.payload.account_id);
+        void mail.sync(account.length > 0 ? account : undefined, { quiet: true });
     } catch (e) {
         useUi.getState().toast(`No se pudo enviar el mensaje: ${errorMessage(e)}`, {
             kind: 'error',

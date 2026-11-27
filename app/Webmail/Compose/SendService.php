@@ -29,6 +29,7 @@ class SendService
         private readonly MessageBuilder $builder,
         private readonly FolderResolver $folders,
         private readonly DraftService $drafts,
+        private readonly LocalCopy $copies,
     ) {}
 
     /** @return array{message_id: string, warning: string|null} */
@@ -79,7 +80,11 @@ class SendService
         try {
             $store ??= $this->connector->store($account);
             $sent = $this->folders->ensure($account, $store, FolderRole::Sent);
-            $store->append($sent->path, $raw, ['\\Seen']);
+            $uid = $store->append($sent->path, $raw, ['\\Seen']);
+            // Show it in "Sent" right away (servers without UIDPLUS: next sync).
+            if ($uid !== null) {
+                $this->copies->remember($sent, $uid, $email, $raw, $data, ['\\Seen']);
+            }
         } catch (Throwable $e) {
             $warnings[] = 'El mensaje se envió, pero no se pudo guardar una copia en Enviados.';
             $this->logWarning('append to Sent', $e);

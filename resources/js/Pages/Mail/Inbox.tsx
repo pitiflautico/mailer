@@ -65,11 +65,12 @@ export default function Inbox() {
         else void useMail.getState().openThread(route.conversationId);
     }, [route.conversationId]);
 
-    // Periodic refresh (30 s), paused while the tab is hidden or an action is in flight.
+    // Periodic check for new mail (30 s): an incremental sync with the servers
+    // (cheap: by UID), paused while the tab is hidden or an action is in flight.
     useEffect(() => {
         const timer = setInterval(() => {
             const s = useMail.getState();
-            if (document.visibilityState === 'visible' && s.pending === 0 && s.list.status === 'idle') void s.loadList({ silent: true });
+            if (document.visibilityState === 'visible' && s.pending === 0 && s.list.status === 'idle') void s.sync(undefined, { quiet: true });
         }, POLL_MS);
         return () => clearInterval(timer);
     }, []);

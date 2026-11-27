@@ -65,7 +65,7 @@ interface MailState {
     setCursor: (id: ID | null) => void;
     perform: (options: PerformOptions) => Promise<boolean>;
     /** Syncs the given accounts, or those of the current route when omitted. */
-    sync: (only?: Account[]) => Promise<void>;
+    sync: (only?: Account[], options?: { quiet?: boolean }) => Promise<void>;
 }
 
 const emptyList = (key = ''): ListState => ({ key, items: [], nextCursor: null, status: 'idle', error: null });
@@ -89,6 +89,9 @@ export function successText(action: MessageAction, count: number): string | unde
     if (!pair) return undefined;
     return count === 1 ? pair[0] : `${count} ${pair[1]}`;
 }
+
+/** One sync at a time, whether started by the user, the poll or a send. */
+let syncInFlight = false;
 
 export const useMail = create<MailState>()((set, get) => ({
     accounts: [],
@@ -252,18 +255,23 @@ export const useMail = create<MailState>()((set, get) => ({
         }
     },
 
-    sync: async (only) => {
+    // quiet: background sync (poll, after sending): no spinner and no error toast;
+    // a failing account shows its error in Settings and the next poll retries.
+    sync: async (only, options) => {
+        const quiet = options?.quiet ?? false;
         const { accounts, route } = get();
-        if (get().syncing) return;
-        set({ syncing: true });
+        if (get().syncing || syncInFlight) return;
+        syncInFlight = true;
+        if (!quiet) set({ syncing: true });
         const targets = only ?? (route.accountId ? accounts.filter((a) => a.id === route.accountId) : accounts);
         try {
             const results = await Promise.allSettled(targets.map((a) => api.sync(a.id)));
             const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
-            if (failed) useUi.getState().toast(`Error al sincronizar: ${errorMessage(failed.reason)}`, { kind: 'error' });
+            if (failed && !quiet) useUi.getState().toast(`Error al sincronizar: ${errorMessage(failed.reason)}`, { kind: 'error' });
             await Promise.all([get().loadList({ silent: true }), get().refreshFolders()]);
         } finally {
-            set({ syncing: false });
+            syncInFlight = false;
+            if (!quiet) set({ syncing: false });
         }
     },
 }));

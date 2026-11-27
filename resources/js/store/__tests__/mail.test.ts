@@ -99,3 +99,30 @@ describe('bootstrap', () => {
         expect(sync.mock.calls.map((c) => c[0])).toEqual([1]);
     });
 });
+
+describe('background sync', () => {
+    it('quiet sync shows no spinner and no error toast', async () => {
+        sync.mockReset().mockRejectedValue(new Error('IMAP caído'));
+        useMail.setState({ accounts: [{ id: 1, last_synced_at: '2026-11-27T10:00:00Z' } as never], syncing: false });
+
+        const run = useMail.getState().sync(undefined, { quiet: true });
+        expect(useMail.getState().syncing).toBe(false);
+        await run;
+
+        expect(sync).toHaveBeenCalledWith(1);
+        expect(useUi.getState().toasts).toHaveLength(0);
+    });
+
+    it('a manual sync while one is running does not start a second one', async () => {
+        let release!: () => void;
+        sync.mockReset().mockReturnValue(new Promise<void>((r) => (release = r)));
+        useMail.setState({ accounts: [{ id: 1, last_synced_at: null } as never], syncing: false });
+
+        const first = useMail.getState().sync(undefined, { quiet: true });
+        await useMail.getState().sync();
+        release();
+        await first;
+
+        expect(sync).toHaveBeenCalledTimes(1);
+    });
+});

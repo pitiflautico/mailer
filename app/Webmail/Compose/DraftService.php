@@ -10,7 +10,6 @@ use App\Webmail\Data\FolderRole;
 use App\Webmail\Exceptions\ConnectionFailed;
 use App\Webmail\MailConnector;
 use Illuminate\Support\Facades\DB;
-use Symfony\Component\Mime\Email;
 
 /**
  * Drafts live on the server in the "drafts" folder (visible from any client).
@@ -23,6 +22,7 @@ class DraftService
         private readonly MailConnector $connector,
         private readonly MessageBuilder $builder,
         private readonly FolderResolver $folders,
+        private readonly LocalCopy $copies,
     ) {}
 
     /**
@@ -57,7 +57,7 @@ class DraftService
             }
         }
 
-        $row = $uid !== null ? $this->remember($folder, $uid, $email, $raw, $data) : null;
+        $row = $uid !== null ? $this->copies->remember($folder, $uid, $email, $raw, $data, ['\\Draft', '\\Seen']) : null;
 
         return ['id' => $row?->id, 'uid' => $uid, 'folder_id' => $folder->id, 'warning' => $warning];
     }
@@ -102,48 +102,5 @@ class DraftService
             $draft->delete();
             $folder?->update(['total_count' => max(0, $folder->total_count - 1)]);
         });
-    }
-
-    private function remember(MailFolder $folder, int $uid, Email $email, string $raw, ComposeData $data): MailMessage
-    {
-        $messageId = trim($email->getHeaders()->get('Message-ID')?->getBodyAsString() ?? '', '<>');
-        $text = HtmlText::toText($data->html);
-
-        return DB::transaction(function () use ($folder, $uid, $email, $raw, $data, $messageId, $text) {
-            $row = new MailMessage;
-            $row->forceFill([
-                'mail_account_id' => $folder->mail_account_id,
-                'mail_folder_id' => $folder->id,
-                'uid' => $uid,
-                'message_id' => $messageId ?: null,
-                'in_reply_to' => $data->isReply() ? $data->source->message_id : null,
-                'references' => $data->isReply()
-                    ? array_values(array_unique([...($data->source->references ?? []), ...array_filter([$data->source->message_id])]))
-                    : [],
-                'thread_key' => $data->isReply() ? $data->source->thread_key : ($messageId ?: "uid:{$folder->id}:{$uid}"),
-                'subject' => (string) $email->getSubject(),
-                'from_email' => $data->account->email,
-                'from_name' => $data->account->name,
-                'to' => $this->addressList($email->getTo()),
-                'cc' => $this->addressList($email->getCc()),
-                'date' => now(),
-                'flags' => ['\\Draft', '\\Seen'],
-                'is_seen' => true,
-                'is_draft' => true,
-                'has_attachments' => count($email->getAttachments()) > 0,
-                'size' => strlen($raw),
-                'snippet' => mb_substr(preg_replace('/\s+/', ' ', $text) ?? '', 0, 200),
-            ])->save();
-
-            $folder->increment('total_count'); // atomic: $folder may be stale after forget()
-
-            return $row;
-        });
-    }
-
-    /** @param array<\Symfony\Component\Mime\Address> $addresses */
-    private function addressList(array $addresses): array
-    {
-        return array_map(fn ($a) => ['email' => $a->getAddress(), 'name' => $a->getName()], $addresses);
     }
 }

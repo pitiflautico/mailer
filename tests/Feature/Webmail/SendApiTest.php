@@ -87,6 +87,23 @@ class SendApiTest extends WebmailApiTestCase
         $this->assertCount(1, $email->getBcc());
     }
 
+    public function test_sent_copy_shows_in_sent_immediately_and_sync_does_not_duplicate_it(): void
+    {
+        $sentFolder = $this->folder(FolderRole::Sent);
+        $this->store->appendUid = 77;
+
+        $id = $this->send(['bcc' => ['oculto@example.com']])->assertOk()->json('message_id');
+
+        $sent = $this->actingAs($this->user)->getJson('/mail/api/conversations?view=sent')->assertOk()->json('data');
+        $this->assertCount(1, $sent);
+        $this->assertSame('Hola', $sent[0]['subject']);
+        $this->assertTrue($sent[0]['is_seen']);
+
+        $row = MailMessage::where('mail_folder_id', $sentFolder->id)->sole();
+        $this->assertSame([77, $id, false], [(int) $row->uid, $row->message_id, $row->is_draft]);
+        $this->assertSame(1, $sentFolder->fresh()->total_count);
+    }
+
     public function test_sent_folder_is_created_when_missing(): void
     {
         $this->send([])->assertOk();
