@@ -153,7 +153,7 @@ class ConversationQuery
             : collect($folders)->filter(fn (MailFolder $f) => in_array($f->role, [FolderRole::Junk, FolderRole::Trash], true))->keys()->all();
 
         $members = MailMessage::query()
-            ->select(['id', 'mail_account_id', 'mail_folder_id', 'thread_key', 'from_email', 'from_name', 'date', 'is_seen', 'is_flagged', 'has_attachments'])
+            ->select(['id', 'mail_account_id', 'mail_folder_id', 'thread_key', 'message_id', 'from_email', 'from_name', 'date', 'is_seen', 'is_flagged', 'has_attachments'])
             ->where(function ($q) use ($rows) {
                 foreach ($rows->groupBy('mail_account_id') as $account => $group) {
                     $q->orWhere(fn ($q) => $q->where('mail_account_id', $account)
@@ -188,7 +188,9 @@ class ConversationQuery
                 'subject' => $row->subject,
                 'snippet' => $row->snippet !== '' ? $row->snippet : null,
                 'participants' => $participants,
-                'message_count' => $thread->count(),
+                // Copies of one mail in several folders (Sent + Inbox when writing to
+                // yourself, a label's folder) count once, as in Gmail.
+                'message_count' => MessageCopies::count($thread),
                 // Ids the row's actions apply to: the conversation's messages in the
                 // listed folder (archiving from Inbox must not move the Sent copies).
                 'message_ids' => $thread->where('mail_folder_id', $row->mail_folder_id)->pluck('id')

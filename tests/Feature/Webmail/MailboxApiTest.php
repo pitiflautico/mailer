@@ -296,6 +296,27 @@ class MailboxApiTest extends WebmailTestCase
         ]], $json['attachments']);
     }
 
+    public function test_mail_to_yourself_counts_and_shows_once_like_gmail(): void
+    {
+        // Same message, two physical copies: the Sent copy and the delivered one.
+        $this->remote->deliver('Sent', 'A mí mismo', messageId: 'self@x', from: 'ana@local.test', text: 'Nota', flags: ['\\Seen']);
+        $this->remote->deliver('INBOX', 'A mí mismo', messageId: 'self@x', from: 'ana@local.test', text: 'Nota');
+        $this->sync();
+        $inboxCopy = MailMessage::where('message_id', 'self@x')->whereHas('folder', fn ($q) => $q->where('path', 'INBOX'))->value('id');
+        $sentCopy = MailMessage::where('message_id', 'self@x')->whereHas('folder', fn ($q) => $q->where('path', 'Sent'))->value('id');
+
+        $row = collect($this->api('conversations', ['view' => 'inbox'])->json('data'))->firstWhere('thread_key', 'self@x');
+        $this->assertSame(1, $row['message_count']);
+        $this->assertSame([$inboxCopy], $row['message_ids'], 'actions from Inbox touch only the Inbox copy');
+
+        $fromInbox = $this->api("messages/{$inboxCopy}/thread")->assertOk()->json();
+        $this->assertCount(1, $fromInbox);
+        $this->assertSame($inboxCopy, $fromInbox[0]['id']);
+
+        $fromSent = $this->api("messages/{$sentCopy}/thread")->assertOk()->json();
+        $this->assertSame([$sentCopy], array_column($fromSent, 'id'), 'opened from Sent shows the Sent copy');
+    }
+
     public function test_thread_fills_a_missing_snippet_and_drops_messages_expunged_remotely(): void
     {
         config(['webmail.sync.snippets_per_pass' => 0]);

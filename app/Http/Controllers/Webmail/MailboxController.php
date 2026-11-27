@@ -12,6 +12,7 @@ use App\Webmail\Exceptions\ConnectionFailed;
 use App\Webmail\Html\HtmlCleaner;
 use App\Webmail\MailConnector;
 use App\Webmail\Query\ConversationQuery;
+use App\Webmail\Query\MessageCopies;
 use App\Webmail\Sync\AccountSynchronizer;
 use App\Webmail\Sync\Snippet;
 use App\Webmail\Sync\SyncResult;
@@ -87,6 +88,9 @@ class MailboxController extends Controller
             ->orderBy('date')->orderBy('id')
             ->limit(self::MAX_THREAD_MESSAGES)
             ->get();
+
+        // One entry per mail: show the copy in the folder it was opened from.
+        $rows = MessageCopies::collapse($rows, $message->mail_folder_id);
 
         try {
             $store = $this->connector->store($account);
