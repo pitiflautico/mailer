@@ -47,4 +47,8 @@ return [
 
     'connect_timeout' => (int) env('WEBMAIL_CONNECT_TIMEOUT', 15),
 
+    // Host IMAP/SMTP of this server, used by the "MailCore" account preset.
+    // Falls back to the host of APP_URL when empty.
+    'mailcore_host' => env('WEBMAIL_MAILCORE_HOST'),
+
 ];
