@@ -12,7 +12,14 @@ use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements FilamentUser
 {
-    use HasFactory, Notifiable, HasApiTokens, HasRoles;
+    use HasApiTokens, HasFactory, HasRoles, Notifiable;
+
+    /** Roles allowed into the Filament admin panel (/admin). */
+    public const ROLE_ADMIN = 'admin';
+
+    public const ROLE_SUPER_ADMIN = 'super_admin';
+
+    public const PANEL_ROLES = [self::ROLE_ADMIN, self::ROLE_SUPER_ADMIN];
 
     /**
      * The attributes that are mass assignable.
@@ -55,7 +62,15 @@ class User extends Authenticatable implements FilamentUser
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->is_active;
+        return $this->is_active && $this->isAdmin();
+    }
+
+    /**
+     * Whether the user holds a role that grants access to the admin panel.
+     */
+    public function isAdmin(): bool
+    {
+        return $this->hasAnyRole(self::PANEL_ROLES);
     }
 
     /**

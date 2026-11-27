@@ -8,6 +8,9 @@ Schedule::command('mailcore:check-bounces')->everyTenMinutes();
 Schedule::command('mailcore:verify-domains')->daily();
 Schedule::command('mailcore:cleanup-old-logs')->daily();
 
+// Real mailbox usage from Dovecot (needs doveadm privileges: runs via the CLI scheduler).
+Schedule::command('mailcore:sync-quotas')->everyFifteenMinutes()->withoutOverlapping();
+
 // Warmup: send the day's quota in small batches spread through the day.
 // process-warmup sends up to 5 per mailbox per run and stops at the daily
 // target, so running it through the day trickles the emails out naturally.
