@@ -135,7 +135,7 @@ class DraftService
                 'snippet' => mb_substr(preg_replace('/\s+/', ' ', $text) ?? '', 0, 200),
             ])->save();
 
-            $folder->update(['total_count' => $folder->total_count + 1]);
+            $folder->increment('total_count'); // atomic: $folder may be stale after forget()
 
             return $row;
         });
