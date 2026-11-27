@@ -30,5 +30,18 @@
         <env name="MAIL_MAILER" value="array" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync" force="true"/>
         <env name="SESSION_DRIVER" value="array" force="true"/>
+        <!-- Laravel reads $_SERVER before $_ENV, and <env force> only overrides $_ENV:
+             without these, DB_* exported in the shell make RefreshDatabase wipe that real database. -->
+        <server name="APP_ENV" value="testing" force="true"/>
+        <server name="DB_CONNECTION" value="sqlite" force="true"/>
+        <server name="DB_DATABASE" value=":memory:" force="true"/>
+        <server name="DB_URL" value="" force="true"/>
+        <server name="QUEUE_CONNECTION" value="sync" force="true"/>
+        <server name="SESSION_DRIVER" value="array" force="true"/>
+        <server name="CACHE_STORE" value="array" force="true"/>
+        <server name="MAIL_MAILER" value="array" force="true"/>
+        <server name="WEBMAIL_ALLOW_PRIVATE_HOSTS" value="false" force="true"/>
+        <server name="WEBMAIL_MASTER_USER" value="" force="true"/>
+        <server name="WEBMAIL_MASTER_PASSWORD" value="" force="true"/>
     </php>
 </phpunit>
