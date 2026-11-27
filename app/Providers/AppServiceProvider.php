@@ -4,8 +4,9 @@ namespace App\Providers;
 
 use App\Models\Mailbox;
 use App\Observers\MailboxObserver;
-use Illuminate\Support\ServiceProvider;
+use App\Webmail\Security\HostGuard;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -14,7 +15,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->singleton(HostGuard::class, fn () => HostGuard::fromConfig());
     }
 
     /**

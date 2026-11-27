@@ -43,5 +43,11 @@ Route::middleware(HandleInertiaRequests::class)
         Route::middleware('auth')->group(function () {
             Route::get('/', fn () => Inertia::render('Mail/Inbox'))->name('inbox');
             Route::post('/logout', [WebmailAuthController::class, 'destroy'])->name('logout');
+
+            // One route file per feature (accounts, sync, actions...) so
+            // feature branches never edit the same lines. See docs/webmail/CONTRACT.md.
+            foreach (glob(base_path('routes/webmail/*.php')) ?: [] as $featureRoutes) {
+                require $featureRoutes;
+            }
         });
     });

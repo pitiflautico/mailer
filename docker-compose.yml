@@ -76,6 +76,20 @@ services:
     networks:
       - mailcore
 
+  # Dev-only IMAP server for the webmail. Any user logs in with USER_PASSWORD.
+  # Seed messages with: php artisan webmail:seed-dev
+  dovecot:
+    image: dovecot/dovecot:2.4.5
+    environment:
+      USER_PASSWORD: devpass
+    ports:
+      - "1143:31143"  # IMAP (STARTTLS, self-signed)
+      - "1993:31993"  # IMAPS (self-signed)
+    volumes:
+      - dovecot_data:/srv/vmail
+    networks:
+      - mailcore
+
   phpmyadmin:
     image: phpmyadmin:latest
     ports:
@@ -93,6 +107,7 @@ volumes:
   mysql_data:
   redis_data:
   vendor:
+  dovecot_data:
 
 networks:
   mailcore:

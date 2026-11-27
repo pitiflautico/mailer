@@ -59,6 +59,14 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * Mail accounts connected to the webmail by this user.
+     */
+    public function mailAccounts()
+    {
+        return $this->hasMany(MailAccount::class);
+    }
+
+    /**
      * Get activity logs for this user.
      */
     public function activityLogs()
