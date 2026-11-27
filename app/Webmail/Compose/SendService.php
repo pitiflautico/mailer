@@ -63,7 +63,10 @@ class SendService
         }
 
         try {
-            $messageId = $this->connector->sender($account)->send($email);
+            // The transport's return value can be a provider queue id (SMTP "250 queued as ...");
+            // the Message-ID we report and store is the one in the headers we built.
+            $this->connector->sender($account)->send($email);
+            $messageId = $email->getHeaders()->get('Message-ID')->getBodyAsString();
         } catch (ConnectionFailed $e) {
             throw ApiException::remote($e);
         }

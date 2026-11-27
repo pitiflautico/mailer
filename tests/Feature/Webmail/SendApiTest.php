@@ -52,7 +52,7 @@ class SendApiTest extends WebmailApiTestCase
                 new Address('carla@remote.test', 'Carla'), [new Address('ana@acme.test')], [],
                 CarbonImmutable::parse('2026-03-01 10:00'), [], 100, $attachments !== []),
             html: '<p>Mira el <script>alert(1)</script>presupuesto</p>',
-            text: "Mira el presupuesto",
+            text: 'Mira el presupuesto',
             attachments: $attachments,
             replyTo: null,
         );
@@ -112,7 +112,7 @@ class SendApiTest extends WebmailApiTestCase
         $this->assertStringContainsString('<blockquote', $email->getHtmlBody());
         $this->assertStringContainsString('presupuesto', $email->getHtmlBody());
         $this->assertStringNotContainsString('<script', $email->getHtmlBody());
-        $this->assertStringContainsString("> Mira el presupuesto", $email->getTextBody());
+        $this->assertStringContainsString('> Mira el presupuesto', $email->getTextBody());
 
         $this->assertSame([['INBOX', [42], ['\\Answered']]], $this->store->callsTo('addFlags'));
         $this->assertTrue($m->fresh()->is_answered);

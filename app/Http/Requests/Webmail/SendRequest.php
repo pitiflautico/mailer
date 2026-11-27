@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Webmail;
 
-use App\Models\MailMessage;
 use App\Webmail\Actions\Ownership;
 use App\Webmail\Compose\ComposeData;
 use Illuminate\Contracts\Validation\Validator;
