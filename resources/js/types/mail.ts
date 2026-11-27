@@ -66,6 +66,12 @@ export interface ConversationSummary {
     is_flagged: boolean;
     has_attachments: boolean;
     labels: { folder_id: ID; name: string }[]; // user-label folders containing the conversation
+    /**
+     * Ids of every message of the conversation (within the listed folder/view).
+     * Actions are per message id, so the UI needs them to act on a whole conversation
+     * without loading the thread. Optional: the UI falls back to `[id]`.
+     */
+    message_ids?: ID[];
 }
 
 export interface Paginated<T> {
