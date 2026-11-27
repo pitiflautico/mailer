@@ -189,6 +189,10 @@ class ConversationQuery
                 'snippet' => $row->snippet !== '' ? $row->snippet : null,
                 'participants' => $participants,
                 'message_count' => $thread->count(),
+                // Ids the row's actions apply to: the conversation's messages in the
+                // listed folder (archiving from Inbox must not move the Sent copies).
+                'message_ids' => $thread->where('mail_folder_id', $row->mail_folder_id)->pluck('id')
+                    ->push($row->id)->unique()->sort()->values()->all(),
                 'date' => $row->date?->toIso8601String(),
                 'is_seen' => $thread->every(fn ($m) => $m->is_seen),
                 'is_flagged' => $thread->contains(fn ($m) => $m->is_flagged),

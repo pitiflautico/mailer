@@ -90,6 +90,8 @@ class MailboxApiTest extends WebmailTestCase
         $this->assertSame('Re: Re: Plan', $thread['subject']);
         $this->assertSame('Ultimo mensaje', $thread['snippet']);
         $this->assertSame(3, $thread['message_count'], 'counts the Sent reply too');
+        $inboxIds = MailMessage::whereIn('message_id', ['root@x', 'r2@x'])->orderBy('id')->pluck('id')->all();
+        $this->assertSame($inboxIds, $thread['message_ids'], 'actions target only the Inbox copies, not the Sent reply');
         $this->assertSame(['luis@example.com', 'ana@local.test'], array_column($thread['participants'], 'email'));
         $this->assertFalse($thread['is_seen']);
         $this->assertFalse($thread['has_attachments']);

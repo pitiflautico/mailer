@@ -11,8 +11,8 @@ export interface MailAddress {
     name: string;
 }
 
-export type IncomingDriver = 'imap';
-export type OutgoingDriver = 'smtp' | 'mailjet';
+export type IncomingDriver = 'imap' | 'mailcore';
+export type OutgoingDriver = 'smtp' | 'mailjet' | 'mailcore';
 
 export interface Account {
     id: ID;
