@@ -32,8 +32,13 @@ class MailboxObserver
      */
     public function deleted(Mailbox $mailbox): void
     {
-        // Opcionalmente, podrías archivar o eliminar el directorio de correo
-        // Por seguridad, mejor no eliminar automáticamente
+        // Dovecot and Postfix only look at is_active, not deleted_at: a soft-deleted
+        // mailbox would keep receiving mail and accepting its password.
+        if (! $mailbox->isForceDeleting() && $mailbox->is_active) {
+            $mailbox->forceFill(['is_active' => false])->saveQuietly();
+        }
+
+        // Por seguridad, el directorio de correo no se elimina automáticamente
         Log::info("Mailbox deleted: {$mailbox->email}. Mail directory preserved.");
     }
 
