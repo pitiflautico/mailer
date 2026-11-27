@@ -42,6 +42,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Quota Reader
+    |--------------------------------------------------------------------------
+    |
+    | "doveadm" asks Dovecot for real usage; "null" disables it (CI/dev without
+    | the quota plugin). doveadm needs privileges over the mail store, so in
+    | production run `mailcore:sync-quotas` from cron/CLI, not from PHP-FPM.
+    |
+    */
+
+    'quota' => [
+        'driver' => env('MAILCORE_QUOTA_DRIVER', 'null'),
+        'doveadm_binary' => env('MAILCORE_DOVEADM_BINARY', 'doveadm'),
+        'timeout' => (float) env('MAILCORE_DOVEADM_TIMEOUT', 10),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Security Configuration
     |--------------------------------------------------------------------------
     */
