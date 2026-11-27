@@ -1,7 +1,13 @@
 import { Head } from '@inertiajs/react';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import type { Account, ProviderPreset } from '../../types/mail';
+import { MailShell } from '@/Components/Mail/MailShell';
+import { Icon, IconButton } from '@/Components/Mail/ui';
+import { api as mailApi, ApiError } from '@/lib/api';
+import { formatRelative } from '@/lib/dates';
+import { isMockEnabled } from '@/lib/mock/flag';
+import { errorMessage, useMail } from '@/store/mail';
+import type { Account, Folder, ProviderPreset } from '@/types/mail';
 
 type FieldErrors = Record<string, string[]>;
 
@@ -15,33 +21,15 @@ interface ApiResult<T> {
 
 const COLORS = ['#0b57d0', '#d93025', '#188038', '#e37400', '#9334e6', '#00796b', '#c2185b', '#5f6368'];
 
-function csrfToken(): string {
-    return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-}
-
-async function api<T = unknown>(method: string, url: string, body?: unknown): Promise<ApiResult<T>> {
+/** Run a call of the shared api client (HTTP or mock) and normalise its outcome for the forms below. */
+async function run<T>(call: () => Promise<T>): Promise<ApiResult<T>> {
     try {
-        const response = await fetch(url, {
-            method,
-            credentials: 'same-origin',
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': csrfToken(),
-                'X-Requested-With': 'XMLHttpRequest',
-            },
-            body: body === undefined ? undefined : JSON.stringify(body),
-        });
-        const json = response.status === 204 ? null : await response.json().catch(() => null);
-
-        return {
-            ok: response.ok,
-            status: response.status,
-            data: response.ok ? (json as T) : null,
-            message: response.ok ? null : (json?.message ?? 'Error inesperado del servidor.'),
-            errors: response.ok ? {} : (json?.errors ?? {}),
-        };
-    } catch {
+        const data = await call();
+        return { ok: true, status: 200, data, message: null, errors: {} };
+    } catch (error) {
+        if (error instanceof ApiError) {
+            return { ok: false, status: error.status, data: null, message: error.message, errors: error.errors };
+        }
         return { ok: false, status: 0, data: null, message: 'No se pudo contactar con el servidor.', errors: {} };
     }
 }
@@ -88,7 +76,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 }
 
 const inputClass =
-    'w-full rounded-md border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent';
+    'w-full rounded border border-[#747775] px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent';
 
 function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
     return (
@@ -109,7 +97,7 @@ function PrimaryButton(props: React.ButtonHTMLAttributes<HTMLButtonElement>) {
         <button
             type="button"
             {...props}
-            className="rounded-full bg-accent px-6 py-2.5 text-sm font-medium text-white hover:shadow disabled:opacity-60"
+            className="rounded-full bg-accent px-6 py-2.5 text-sm font-medium text-white hover:bg-[#0a4cb8] disabled:opacity-60"
         />
     );
 }
@@ -309,7 +297,7 @@ function AddAccountWizard({
         setBusy(true);
         setMessage(null);
         setErrors({});
-        const result = await api('POST', '/mail/api/accounts/test', payload);
+        const result = await run(() => mailApi.testAccount(payload));
         setBusy(false);
 
         if (result.ok) {
@@ -325,7 +313,7 @@ function AddAccountWizard({
         event.preventDefault();
         setBusy(true);
         setMessage(null);
-        const result = await api<Account>('POST', '/mail/api/accounts', payload);
+        const result = await run(() => mailApi.createAccount(payload));
         setBusy(false);
 
         if (result.ok && result.data) {
@@ -556,7 +544,7 @@ function AddAccountWizard({
                         <button
                             type="submit"
                             disabled={busy || !tested}
-                            className="rounded-full bg-accent px-6 py-2.5 text-sm font-medium text-white hover:shadow disabled:opacity-60"
+                            className="rounded-full bg-accent px-6 py-2.5 text-sm font-medium text-white hover:bg-[#0a4cb8] disabled:opacity-60"
                         >
                             Guardar cuenta
                         </button>
@@ -617,7 +605,7 @@ function EditAccountDialog({
             }
         }
 
-        const result = await api<Account>('PATCH', `/mail/api/accounts/${account.id}`, body);
+        const result = await run(() => mailApi.updateAccount(account.id, body));
         setBusy(false);
 
         if (result.ok && result.data) {
@@ -681,7 +669,7 @@ function EditAccountDialog({
                     <button
                         type="submit"
                         disabled={busy}
-                        className="rounded-full bg-accent px-6 py-2.5 text-sm font-medium text-white hover:shadow disabled:opacity-60"
+                        className="rounded-full bg-accent px-6 py-2.5 text-sm font-medium text-white hover:bg-[#0a4cb8] disabled:opacity-60"
                     >
                         {busy ? 'Guardando…' : 'Guardar'}
                     </button>
@@ -705,7 +693,7 @@ function DeleteAccountDialog({
 
     const confirm = async () => {
         setBusy(true);
-        const result = await api('DELETE', `/mail/api/accounts/${account.id}`);
+        const result = await run(() => mailApi.deleteAccount(account.id));
         setBusy(false);
 
         if (result.ok) {
@@ -718,7 +706,7 @@ function DeleteAccountDialog({
     return (
         <Modal title="Eliminar cuenta" onClose={onClose}>
             <p className="text-sm">
-                ¿Eliminar <strong>{account.email}</strong> de MailCore? Se borrará la copia local de sus correos; los
+                ¿Eliminar <strong>{account.email}</strong> de PiT? Se borrará la copia local de sus correos; los
                 mensajes del servidor no se tocan.
             </p>
             {message && <p role="alert" className="mt-3 text-sm text-red-700">{message}</p>}
@@ -738,7 +726,7 @@ function DeleteAccountDialog({
 }
 
 // ---------------------------------------------------------------------------
-// Page
+// Page: Ajustes (General / Cuentas / Etiquetas), laid out like Gmail's settings
 // ---------------------------------------------------------------------------
 
 type Dialog =
@@ -747,67 +735,92 @@ type Dialog =
     | { kind: 'delete'; account: Account }
     | null;
 
-export default function Accounts({ accounts: initial }: { accounts: Account[] }) {
-    const [accounts, setAccounts] = useState<Account[]>(initial);
-    const [presets, setPresets] = useState<ProviderPreset[]>([]);
-    const [presetsError, setPresetsError] = useState<string | null>(null);
+type Tab = 'general' | 'accounts' | 'labels';
+
+const TABS: { key: Tab; label: string }[] = [
+    { key: 'general', label: 'General' },
+    { key: 'accounts', label: 'Cuentas' },
+    { key: 'labels', label: 'Etiquetas' },
+];
+
+function SettingsRow({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+    return (
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line px-4 py-4 sm:px-8">
+            <div className="w-full shrink-0 text-sm font-medium sm:w-56">{title}</div>
+            <div className="min-w-0 flex-1 text-sm text-[#444746]">{children}</div>
+            {action}
+        </div>
+    );
+}
+
+function AccountsTab({
+    accounts,
+    setAccounts,
+    presets,
+    presetsError,
+}: {
+    accounts: Account[];
+    setAccounts: (update: (current: Account[]) => Account[]) => void;
+    presets: ProviderPreset[];
+    presetsError: string | null;
+}) {
     const [dialog, setDialog] = useState<Dialog>(null);
-
-    useEffect(() => {
-        api<ProviderPreset[]>('GET', '/mail/api/providers').then((result) => {
-            if (result.ok && result.data) {
-                setPresets(result.data);
-            } else {
-                setPresetsError(result.message);
-            }
-        });
-    }, []);
-
     const close = useCallback(() => setDialog(null), []);
+    const changed = () => void useMail.getState().refreshFolders();
 
     return (
         <>
-            <Head title="Cuentas" />
-            <div className="mx-auto max-w-3xl p-4 sm:p-8">
-                <a href="/mail" className="text-sm text-accent hover:underline">
-                    ← Volver al correo
-                </a>
-                <div className="mt-4 flex items-center justify-between">
-                    <h1 className="text-2xl font-normal">Cuentas de correo</h1>
-                    <PrimaryButton onClick={() => setDialog({ kind: 'add' })} disabled={presets.length === 0}>
-                        Añadir cuenta
-                    </PrimaryButton>
-                </div>
-                {presetsError && <p role="alert" className="mt-2 text-sm text-red-700">{presetsError}</p>}
+            <div className="flex items-center justify-between px-4 py-4 sm:px-8">
+                <p className="text-sm text-[#444746]">Cuentas de correo que lees y desde las que envías.</p>
+                <PrimaryButton onClick={() => setDialog({ kind: 'add' })} disabled={presets.length === 0}>
+                    Añadir cuenta
+                </PrimaryButton>
+            </div>
+            {presetsError && <p role="alert" className="px-8 pb-2 text-sm text-red-700">{presetsError}</p>}
 
-                <ul className="mt-6 space-y-3">
+            <table className="w-full text-left text-sm">
+                <thead>
+                    <tr className="border-y border-line text-xs text-[#5f6368]">
+                        <th scope="col" className="px-4 py-2 font-medium sm:pl-8">Cuenta</th>
+                        <th scope="col" className="hidden px-4 py-2 font-medium md:table-cell">Estado</th>
+                        <th scope="col" className="hidden px-4 py-2 font-medium lg:table-cell">Envío</th>
+                        <th scope="col" className="px-4 py-2 text-right font-medium sm:pr-8"><span className="sr-only">Acciones</span></th>
+                    </tr>
+                </thead>
+                <tbody>
                     {accounts.length === 0 && (
-                        <li className="rounded-3xl bg-panel p-8 text-center text-sm text-ink-muted">
-                            Aún no has añadido ninguna cuenta.
-                        </li>
+                        <tr><td colSpan={4} className="px-8 py-10 text-center text-[#5f6368]">Aún no has añadido ninguna cuenta.</td></tr>
                     )}
                     {accounts.map((account) => (
-                        <li key={account.id} className="flex items-center gap-4 rounded-3xl bg-panel p-5 shadow-sm">
-                            <Avatar account={account} />
-                            <div className="min-w-0 flex-1">
-                                <p className="truncate font-medium">{account.name}</p>
-                                <p className="truncate text-sm text-ink-muted">{account.email}</p>
+                        <tr key={account.id} className="border-b border-line hover:bg-row-hover">
+                            <td className="px-4 py-3 sm:pl-8">
+                                <div className="flex items-center gap-3">
+                                    <Avatar account={account} />
+                                    <div className="min-w-0">
+                                        <div className="truncate font-medium">{account.name}</div>
+                                        <div className="truncate text-xs text-[#5f6368]">{account.email}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td className="hidden px-4 py-3 md:table-cell">
                                 {account.last_error ? (
-                                    <p className="mt-1 text-sm text-red-700">Error: {account.last_error}</p>
+                                    <span className="flex items-center gap-1 text-[#b3261e]"><Icon name="error" size={16} /> {account.last_error}</span>
                                 ) : (
-                                    <p className="mt-1 text-sm text-green-700">
-                                        {account.last_synced_at
-                                            ? `Sincronizada ${new Date(account.last_synced_at).toLocaleString('es-ES')}`
-                                            : 'Conectada · pendiente de sincronizar'}
-                                    </p>
+                                    <span className="flex items-center gap-1 text-[#188038]">
+                                        <Icon name="check_circle" size={16} />
+                                        {account.last_synced_at ? `Sincronizada ${formatRelative(new Date(account.last_synced_at)) || new Date(account.last_synced_at).toLocaleDateString('es-ES')}` : 'Conectada · pendiente de sincronizar'}
+                                    </span>
                                 )}
-                            </div>
-                            <TextButton onClick={() => setDialog({ kind: 'edit', account })}>Editar</TextButton>
-                            <TextButton onClick={() => setDialog({ kind: 'delete', account })}>Eliminar</TextButton>
-                        </li>
+                            </td>
+                            <td className="hidden px-4 py-3 text-[#444746] lg:table-cell">{account.outgoing_driver === 'mailjet' ? 'Mailjet' : 'SMTP'}</td>
+                            <td className="px-4 py-3 text-right whitespace-nowrap sm:pr-8">
+                                <TextButton onClick={() => setDialog({ kind: 'edit', account })}>Editar</TextButton>
+                                <TextButton onClick={() => setDialog({ kind: 'delete', account })}>Eliminar</TextButton>
+                            </td>
+                        </tr>
                     ))}
-                </ul>
-            </div>
+                </tbody>
+            </table>
 
             {dialog?.kind === 'add' && (
                 <AddAccountWizard
@@ -815,6 +828,7 @@ export default function Accounts({ accounts: initial }: { accounts: Account[] })
                     onClose={close}
                     onCreated={(account) => {
                         setAccounts((current) => [...current, account].sort((a, b) => a.name.localeCompare(b.name)));
+                        changed();
                         close();
                     }}
                 />
@@ -825,6 +839,7 @@ export default function Accounts({ accounts: initial }: { accounts: Account[] })
                     onClose={close}
                     onSaved={(saved) => {
                         setAccounts((current) => current.map((item) => (item.id === saved.id ? saved : item)));
+                        changed();
                         close();
                     }}
                 />
@@ -835,10 +850,146 @@ export default function Accounts({ accounts: initial }: { accounts: Account[] })
                     onClose={close}
                     onDeleted={(id) => {
                         setAccounts((current) => current.filter((item) => item.id !== id));
+                        changed();
                         close();
                     }}
                 />
             )}
+        </>
+    );
+}
+
+function LabelsTab() {
+    const folders = useMail((s) => s.folders);
+    const accounts = useMail((s) => s.accounts);
+    const [editing, setEditing] = useState<Folder | null>(null);
+    const [name, setName] = useState('');
+    const [error, setError] = useState<string | null>(null);
+    const labels = folders.filter((f) => f.role === null);
+
+    const rename = async () => {
+        if (!editing || !name.trim()) return;
+        const result = await run(() => mailApi.renameLabel(editing.id, name.trim()));
+        if (!result.ok) return setError(result.message);
+        setEditing(null);
+        setError(null);
+        await useMail.getState().refreshFolders();
+    };
+
+    const remove = async (folder: Folder) => {
+        if (!window.confirm(`¿Eliminar la etiqueta "${folder.name}"? Los mensajes no se borran.`)) return;
+        const result = await run(() => mailApi.deleteLabel(folder.id));
+        if (!result.ok) return setError(result.message);
+        await useMail.getState().refreshFolders();
+    };
+
+    return (
+        <div>
+            <p className="px-4 py-4 text-sm text-[#444746] sm:px-8">Las etiquetas organizan tus conversaciones. Se crean desde el botón + de la barra lateral.</p>
+            {error && <p role="alert" className="px-8 pb-2 text-sm text-red-700">{error}</p>}
+            <table className="w-full text-left text-sm">
+                <thead>
+                    <tr className="border-y border-line text-xs text-[#5f6368]">
+                        <th scope="col" className="px-4 py-2 font-medium sm:pl-8">Etiqueta</th>
+                        <th scope="col" className="hidden px-4 py-2 font-medium sm:table-cell">Cuenta</th>
+                        <th scope="col" className="hidden px-4 py-2 font-medium sm:table-cell">Conversaciones</th>
+                        <th scope="col" className="px-4 py-2 sm:pr-8"><span className="sr-only">Acciones</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {labels.length === 0 && <tr><td colSpan={4} className="px-8 py-10 text-center text-[#5f6368]">No hay etiquetas.</td></tr>}
+                    {labels.map((f) => (
+                        <tr key={f.id} className="border-b border-line hover:bg-row-hover">
+                            <td className="px-4 py-2.5 sm:pl-8">
+                                {editing?.id === f.id ? (
+                                    <form onSubmit={(e) => { e.preventDefault(); void rename(); }} className="flex items-center gap-2">
+                                        <input autoFocus aria-label="Nuevo nombre" value={name} onChange={(e) => setName(e.target.value)} className={`${inputClass} max-w-64 py-1.5`} />
+                                        <PrimaryButton type="submit">Guardar</PrimaryButton>
+                                        <TextButton onClick={() => setEditing(null)}>Cancelar</TextButton>
+                                    </form>
+                                ) : (
+                                    f.name
+                                )}
+                            </td>
+                            <td className="hidden px-4 py-2.5 text-[#444746] sm:table-cell">{accounts.find((a) => a.id === f.account_id)?.name}</td>
+                            <td className="hidden px-4 py-2.5 text-[#444746] sm:table-cell">{f.total_count}</td>
+                            <td className="px-4 py-2.5 text-right whitespace-nowrap sm:pr-8">
+                                <TextButton onClick={() => { setEditing(f); setName(f.name); }}>Editar</TextButton>
+                                <TextButton onClick={() => void remove(f)}>Eliminar</TextButton>
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+}
+
+function GeneralTab() {
+    const accounts = useMail((s) => s.accounts);
+    return (
+        <div>
+            <SettingsRow title="Idioma">Español</SettingsRow>
+            <SettingsRow title="Cuentas conectadas">{accounts.length === 0 ? 'Ninguna' : accounts.map((a) => a.email).join(', ')}</SettingsRow>
+            <SettingsRow title="Atajos de teclado">Activados. Pulsa <kbd className="rounded border border-gray-300 bg-gray-50 px-1.5 font-mono text-xs">?</kbd> en la bandeja para ver la lista.</SettingsRow>
+            <SettingsRow title="Imágenes externas">Se bloquean por defecto; puedes mostrarlas mensaje a mensaje.</SettingsRow>
+            <SettingsRow title="Deshacer el envío">Los mensajes se retienen 5 segundos antes de enviarse.</SettingsRow>
+        </div>
+    );
+}
+
+export default function Accounts({ accounts: initial }: { accounts: Account[] }) {
+    const [accounts, setAccounts] = useState<Account[]>(initial);
+    const [presets, setPresets] = useState<ProviderPreset[]>([]);
+    const [presetsError, setPresetsError] = useState<string | null>(null);
+    const [tab, setTab] = useState<Tab>('accounts');
+
+    // Demo mode: the server knows nothing about the mock accounts.
+    useEffect(() => {
+        if (isMockEnabled()) void mailApi.accounts().then(setAccounts);
+    }, []);
+
+    useEffect(() => {
+        run(() => mailApi.providers()).then((result) => {
+            if (result.ok && result.data) {
+                setPresets(result.data);
+            } else {
+                setPresetsError(result.message ?? errorMessage(null));
+            }
+        });
+    }, []);
+
+    return (
+        <>
+            <Head title="Ajustes" />
+            <MailShell>
+                <div className="thin-scroll flex h-full flex-col overflow-y-auto">
+                    <div className="flex items-center gap-2 px-2 pt-3 sm:px-4">
+                        <IconButton icon="arrow_back" label="Volver a Recibidos" onClick={() => (window.location.href = '/mail')} />
+                        <h1 className="text-[22px] font-normal">Ajustes</h1>
+                    </div>
+                    <div role="tablist" aria-label="Secciones de ajustes" className="mt-2 flex shrink-0 border-b border-line px-2 sm:px-6">
+                        {TABS.map((t) => (
+                            <button
+                                key={t.key}
+                                type="button"
+                                role="tab"
+                                aria-selected={tab === t.key}
+                                onClick={() => setTab(t.key)}
+                                className={`relative h-12 px-4 text-sm font-medium ${tab === t.key ? 'text-accent' : 'text-[#444746] hover:bg-black/5'}`}
+                            >
+                                {t.label}
+                                {tab === t.key && <span className="absolute inset-x-0 bottom-0 h-[3px] rounded-t bg-accent" />}
+                            </button>
+                        ))}
+                    </div>
+                    <div role="tabpanel">
+                        {tab === 'general' && <GeneralTab />}
+                        {tab === 'accounts' && <AccountsTab accounts={accounts} setAccounts={setAccounts} presets={presets} presetsError={presetsError} />}
+                        {tab === 'labels' && <LabelsTab />}
+                    </div>
+                </div>
+            </MailShell>
         </>
     );
 }
