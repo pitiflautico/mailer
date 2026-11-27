@@ -131,11 +131,31 @@ class AccountController extends Controller
             $existing && $existing->outgoing_driver === $outgoingDriver ? $existing->outgoing_config : [],
         );
 
+        // Validate both sides so the form can show every problem at once.
+        $errors = [];
+        $incomingConfig = $outgoingConfig = [];
+
+        try {
+            $incomingConfig = $this->connector->validateIncoming($incomingDriver, $incoming);
+        } catch (ValidationException $e) {
+            $errors += $e->errors();
+        }
+
+        try {
+            $outgoingConfig = $this->connector->validateOutgoing($outgoingDriver, $outgoing);
+        } catch (ValidationException $e) {
+            $errors += $e->errors();
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
         return [
             'incoming_driver' => $incomingDriver,
-            'incoming_config' => $this->connector->validateIncoming($incomingDriver, $incoming),
+            'incoming_config' => $incomingConfig,
             'outgoing_driver' => $outgoingDriver,
-            'outgoing_config' => $this->connector->validateOutgoing($outgoingDriver, $outgoing),
+            'outgoing_config' => $outgoingConfig,
         ];
     }
 

@@ -205,9 +205,9 @@ class AccountsTest extends TestCase
             'email' => 'bea@example.com',
             'incoming_driver' => 'imap',
             'outgoing_driver' => 'smtp',
-            'incoming' => [],
-            'outgoing' => [],
-        ])->assertStatus(422)->assertJsonValidationErrors(['incoming.host', 'outgoing.host', 'outgoing.port']);
+            'incoming' => ['port' => 'abc'],
+            'outgoing' => ['encryption' => 'tls'],
+        ])->assertStatus(422)->assertJsonValidationErrors(['incoming.host', 'incoming.port', 'outgoing.host', 'outgoing.encryption']);
 
         $this->assertSame([], $this->storeCalls);
     }
