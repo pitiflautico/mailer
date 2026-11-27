@@ -8,6 +8,8 @@ use App\Models\Mailbox;
 use App\Services\Quota\QuotaReadException;
 use App\Services\Quota\QuotaSynchronizer;
 use App\Services\WarmupService;
+use App\Webmail\Exceptions\ConnectionFailed;
+use App\Webmail\MailcoreAccountLinker;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
@@ -255,6 +257,21 @@ class MailboxResource extends Resource
                     ->label('Puede Enviar'),
             ])
             ->actions([
+                Tables\Actions\Action::make('open_in_webmail')
+                    ->label('Abrir en webmail')
+                    ->icon('heroicon-o-envelope-open')
+                    ->color('primary')
+                    ->action(function (Mailbox $record) {
+                        try {
+                            $account = app(MailcoreAccountLinker::class)->link(auth()->user(), $record);
+                        } catch (ConnectionFailed $e) {
+                            Notification::make()->title('No se pudo abrir el buzón')->body($e->getMessage())->danger()->send();
+
+                            return null;
+                        }
+
+                        return redirect()->to('/mail?account='.$account->id);
+                    }),
                 Tables\Actions\Action::make('reset_password')
                     ->label('Cambiar Contraseña')
                     ->icon('heroicon-o-key')

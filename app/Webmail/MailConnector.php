@@ -3,10 +3,13 @@
 namespace App\Webmail;
 
 use App\Models\MailAccount;
+use App\Models\User;
 use App\Webmail\Contracts\IncomingDriver;
 use App\Webmail\Contracts\MailSender;
 use App\Webmail\Contracts\MailStore;
 use App\Webmail\Contracts\OutgoingDriver;
+use App\Webmail\Contracts\RequiresAdmin;
+use App\Webmail\Exceptions\ConnectionFailed;
 use App\Webmail\Security\HostGuard;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Facades\Validator;
@@ -86,12 +89,36 @@ class MailConnector
 
     public function store(MailAccount $account): MailStore
     {
+        $this->assertAccountAllowed($account);
+
         return $this->storeFor($account->incoming_driver, $account->incoming_config);
     }
 
     public function sender(MailAccount $account): MailSender
     {
+        $this->assertAccountAllowed($account);
+
         return $this->senderFor($account->outgoing_driver, $account->outgoing_config);
+    }
+
+    /** Whether $user may configure an account with these drivers. */
+    public function driversAllowedFor(?User $user, string $incoming, string $outgoing): bool
+    {
+        $adminOnly = $this->incomingDriver($incoming) instanceof RequiresAdmin
+            || $this->outgoingDriver($outgoing) instanceof RequiresAdmin;
+
+        return ! $adminOnly || ($user?->isAdmin() ?? false);
+    }
+
+    /**
+     * Admin-only drivers are re-checked on every connection, so revoking the
+     * admin role immediately revokes access to master-user mailboxes.
+     */
+    private function assertAccountAllowed(MailAccount $account): void
+    {
+        if (! $this->driversAllowedFor($account->user, $account->incoming_driver, $account->outgoing_driver)) {
+            throw ConnectionFailed::because('Esta cuenta requiere permisos de administrador.');
+        }
     }
 
     /** @param list<array{0:string,1:int}> $endpoints */

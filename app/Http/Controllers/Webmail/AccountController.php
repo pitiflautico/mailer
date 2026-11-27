@@ -38,9 +38,9 @@ class AccountController extends Controller
         return response()->json($this->listFor($request));
     }
 
-    public function providers(ProviderPresets $presets): JsonResponse
+    public function providers(Request $request, ProviderPresets $presets): JsonResponse
     {
-        return response()->json($presets->all());
+        return response()->json($presets->all($request->user()));
     }
 
     public function test(Request $request): JsonResponse
@@ -121,6 +121,9 @@ class AccountController extends Controller
 
         $incomingDriver = $data['incoming_driver'] ?? $existing?->incoming_driver;
         $outgoingDriver = $data['outgoing_driver'] ?? $existing?->outgoing_driver;
+
+        // Master-user drivers (this server's mailboxes) are for admins only.
+        abort_unless($this->connector->driversAllowedFor($request->user(), $incomingDriver, $outgoingDriver), 403);
 
         $incoming = $this->mergeConfig(
             $data['incoming'] ?? [],

@@ -87,6 +87,8 @@ services:
       - "1993:31993"  # IMAPS (self-signed)
     volumes:
       - dovecot_data:/srv/vmail
+      - ./docker/dovecot/dovecot.conf:/etc/dovecot/dovecot.conf:ro
+      - ./docker/dovecot/master-users:/etc/dovecot/master-users:ro
     networks:
       - mailcore
 

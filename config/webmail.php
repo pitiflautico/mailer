@@ -1,6 +1,8 @@
 <?php
 
 use App\Webmail\Drivers\ImapIncomingDriver;
+use App\Webmail\Drivers\MailcoreIncomingDriver;
+use App\Webmail\Drivers\MailcoreOutgoingDriver;
 use App\Webmail\Drivers\MailjetOutgoingDriver;
 use App\Webmail\Drivers\SmtpOutgoingDriver;
 
@@ -19,11 +21,13 @@ return [
 
     'incoming_drivers' => [
         'imap' => ImapIncomingDriver::class,
+        'mailcore' => MailcoreIncomingDriver::class,
     ],
 
     'outgoing_drivers' => [
         'smtp' => SmtpOutgoingDriver::class,
         'mailjet' => MailjetOutgoingDriver::class,
+        'mailcore' => MailcoreOutgoingDriver::class,
     ],
 
     /*
@@ -88,6 +92,36 @@ return [
         'max_recipients' => (int) env('WEBMAIL_MAX_RECIPIENTS', 100),
         // Sends per minute per user.
         'send_per_minute' => (int) env('WEBMAIL_SEND_PER_MINUTE', 30),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Admin access to this server's mailboxes (Dovecot master user)
+    |--------------------------------------------------------------------------
+    |
+    | Admins open any MailCore mailbox as "<mailbox><separator><master_user>"
+    | with the master password. The password stays here (env), never in DB.
+    | See docs/webmail/MASTER_USER.md for the Dovecot side.
+    |
+    */
+
+    'mailcore' => [
+        'master_user' => env('WEBMAIL_MASTER_USER'),
+        'master_password' => env('WEBMAIL_MASTER_PASSWORD'),
+        'master_separator' => env('WEBMAIL_MASTER_SEPARATOR', '*'),
+        'imap' => [
+            'host' => env('WEBMAIL_MAILCORE_IMAP_HOST', '127.0.0.1'),
+            'port' => (int) env('WEBMAIL_MAILCORE_IMAP_PORT', 993),
+            'encryption' => env('WEBMAIL_MAILCORE_IMAP_ENCRYPTION', 'ssl'),
+            'validate_cert' => (bool) env('WEBMAIL_MAILCORE_IMAP_VALIDATE_CERT', true),
+        ],
+        'smtp' => [
+            'host' => env('WEBMAIL_MAILCORE_SMTP_HOST', '127.0.0.1'),
+            'port' => (int) env('WEBMAIL_MAILCORE_SMTP_PORT', 587),
+            'encryption' => env('WEBMAIL_MAILCORE_SMTP_ENCRYPTION', 'starttls'),
+            'validate_cert' => (bool) env('WEBMAIL_MAILCORE_SMTP_VALIDATE_CERT', true),
+            'auth' => (bool) env('WEBMAIL_MAILCORE_SMTP_AUTH', true),
+        ],
     ],
 
 ];

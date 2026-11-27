@@ -2,6 +2,8 @@
 
 namespace App\Webmail;
 
+use App\Models\User;
+
 /**
  * Provider presets offered by "Add account". Non-secret, prefilled fields only;
  * the shape matches `ProviderPreset` in resources/js/types/mail.ts.
@@ -9,10 +11,29 @@ namespace App\Webmail;
 class ProviderPresets
 {
     /** @return list<array<string, mixed>> */
-    public function all(): array
+    public function all(?User $user = null): array
     {
         $host = $this->mailcoreHost();
+        $presets = [];
 
+        if ($user?->isAdmin()) {
+            $presets[] = [
+                'key' => 'mailcore_admin',
+                'label' => 'Buzón de MailCore (administrador)',
+                'incoming_driver' => 'mailcore',
+                'incoming' => [],
+                'outgoing_driver' => 'mailcore',
+                'outgoing' => [],
+                'help' => 'Abre cualquier buzón de este servidor sin su contraseña (usuario maestro de Dovecot). Elige el buzón en la lista.',
+            ];
+        }
+
+        return [...$presets, ...$this->publicPresets($host)];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function publicPresets(string $host): array
+    {
         return [
             [
                 'key' => 'mailcore',
