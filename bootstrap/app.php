@@ -12,7 +12,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        //
+        // Non-Filament guests (the webmail) go to the webmail login.
+        // Filament's own Authenticate middleware keeps redirecting to /admin/login.
+        $middleware->redirectGuestsTo(fn () => route('mail.login'));
+        $middleware->redirectUsersTo(fn () => route('mail.inbox'));
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

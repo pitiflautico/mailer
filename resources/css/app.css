@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+@source "../js/**/*.tsx";
+
+/* Design tokens modelled on Gmail's layout language (not its branding). */
+@theme {
+    --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --color-surface: #f6f8fc;
+    --color-panel: #ffffff;
+    --color-ink: #1f1f1f;
+    --color-ink-muted: #5e5e5e;
+    --color-accent: #0b57d0;
+    --color-accent-soft: #d3e3fd;
+    --color-row-hover: #f2f6fc;
+    --color-row-unread: #ffffff;
+    --color-row-read: #f2f6fc;
+}
+
+html, body, #app { height: 100%; }
+body { background: var(--color-surface); color: var(--color-ink); }

@@ -7,7 +7,6 @@
 /public/storage
 /storage/*.key
 /vendor
-/bootstrap/cache
 .env
 .env.backup
 .env.production
@@ -26,3 +25,5 @@ _ide_helper_models.php
 *.log
 .DS_Store
 Thumbs.db
+/public/css/filament
+/public/js/filament

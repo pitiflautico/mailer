@@ -1,9 +1,12 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\UnsubscribeController;
 use App\Http\Controllers\ConsentController;
 use App\Http\Controllers\HealthCheckController;
+use App\Http\Controllers\UnsubscribeController;
+use App\Http\Controllers\Webmail\AuthController as WebmailAuthController;
+use App\Http\Middleware\HandleInertiaRequests;
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 Route::get('/', function () {
     return redirect('/admin');
@@ -26,3 +29,19 @@ Route::prefix('consent')->name('consent.')->group(function () {
     Route::get('/verify/{token}', [ConsentController::class, 'verify'])->name('verify');
     Route::post('/revoke', [ConsentController::class, 'revoke'])->name('revoke');
 });
+
+// Webmail SPA (Inertia + React). Kept independent from the Filament admin.
+Route::middleware(HandleInertiaRequests::class)
+    ->prefix('mail')
+    ->name('mail.')
+    ->group(function () {
+        Route::middleware('guest')->group(function () {
+            Route::get('/login', [WebmailAuthController::class, 'show'])->name('login');
+            Route::post('/login', [WebmailAuthController::class, 'store'])->name('login.store');
+        });
+
+        Route::middleware('auth')->group(function () {
+            Route::get('/', fn () => Inertia::render('Mail/Inbox'))->name('inbox');
+            Route::post('/logout', [WebmailAuthController::class, 'destroy'])->name('logout');
+        });
+    });
