@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
-import { X } from 'lucide-react';
 import { SHORTCUT_HELP } from '@/lib/shortcuts';
 import { useUi } from '@/store/ui';
+import { IconButton } from './ui';
 
 export function ShortcutsHelp() {
     const open = useUi((s) => s.helpOpen);
@@ -19,12 +19,10 @@ export function ShortcutsHelp() {
 
     return (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" onMouseDown={() => setOpen(false)}>
-            <div role="dialog" aria-modal="true" aria-label="Atajos de teclado" className="max-h-full w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl" onMouseDown={(e) => e.stopPropagation()}>
+            <div role="dialog" aria-modal="true" aria-label="Atajos de teclado" className="max-h-full w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-xl" onMouseDown={(e) => e.stopPropagation()}>
                 <div className="mb-4 flex items-center justify-between">
-                    <h2 className="text-lg">Atajos de teclado</h2>
-                    <button type="button" aria-label="Cerrar" className="rounded-full p-2 hover:bg-black/8" onClick={() => setOpen(false)}>
-                        <X size={18} aria-hidden="true" />
-                    </button>
+                    <h2 className="text-[22px]">Atajos de teclado</h2>
+                    <IconButton icon="close" label="Cerrar" onClick={() => setOpen(false)} />
                 </div>
                 <div className="grid gap-6 sm:grid-cols-2">
                     {sections.map((section) => (

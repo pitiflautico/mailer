@@ -244,7 +244,7 @@ export function buildMockState(now: number = Date.now()): MockState {
 
     const messages: MockMessage[] = [];
     let id = 1;
-    const addMessage = (seed: Seed, partial: Partial<MockMessage> & { date: number; html: string; from: MailAddress; seen: boolean }, threadKey: string, subject: string) => {
+    const addMessage = (seed: Seed, partial: { attachments?: Seed["attachments"]; date: number; html: string; from: MailAddress; seen: boolean }, threadKey: string, subject: string) => {
         const me = seed.account === 1 ? ME_PERSONAL : ME_WORK;
         const isOutgoing = partial.from.email === me.email;
         const html = partial.html;
@@ -279,7 +279,7 @@ export function buildMockState(now: number = Date.now()): MockState {
                 from: seed.from,
                 html: seed.html ?? plainHtml(seed.paragraphs ?? []),
                 seen: seed.seen ?? false,
-                attachments: seed.attachments?.map((a) => ({ ...a, index: 0, inline: false })),
+                attachments: seed.attachments,
             },
             threadKey,
             seed.subject,
@@ -296,7 +296,7 @@ export function buildMockState(now: number = Date.now()): MockState {
                     from: reply.fromMe ? me : seed.from,
                     html: plainHtml(reply.paragraphs),
                     seen: reply.seen ?? false,
-                    attachments: reply.attachments?.map((a) => ({ ...a, index: 0, inline: false })),
+                    attachments: reply.attachments,
                 },
                 threadKey,
                 seed.subject.startsWith('Re:') ? seed.subject : `Re: ${seed.subject}`,

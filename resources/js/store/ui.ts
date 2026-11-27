@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { ComposeMode, ID } from '@/types/mail';
+import type { Category } from '@/lib/categories';
 
 export interface Toast {
     id: number;
@@ -36,6 +37,8 @@ interface UiState {
     compose: ComposeWindowModel[];
     sidebarOpen: boolean; // desktop: expanded; mobile: drawer open
     helpOpen: boolean;
+    category: Category; // inbox tab (Principal / Promociones / Social)
+    replyRequest: { mode: 'reply' | 'reply_all' | 'forward'; nonce: number } | null; // asked by shortcuts
 
     toast: (text: string, options?: { kind?: Toast['kind']; action?: Toast['action']; duration?: number }) => number;
     dismissToast: (id: number) => void;
@@ -44,6 +47,8 @@ interface UiState {
     closeCompose: (key: number) => void;
     setSidebarOpen: (open: boolean) => void;
     setHelpOpen: (open: boolean) => void;
+    setCategory: (category: Category) => void;
+    requestReply: (mode: 'reply' | 'reply_all' | 'forward') => void;
 }
 
 let toastSeq = 0;
@@ -56,6 +61,8 @@ export const useUi = create<UiState>()((set, get) => ({
     compose: [],
     sidebarOpen: typeof window === 'undefined' ? true : window.innerWidth >= 1024,
     helpOpen: false,
+    category: 'primary',
+    replyRequest: null,
 
     toast: (text, options = {}) => {
         const id = ++toastSeq;
@@ -93,4 +100,6 @@ export const useUi = create<UiState>()((set, get) => ({
     closeCompose: (key) => set((s) => ({ compose: s.compose.filter((w) => w.key !== key) })),
     setSidebarOpen: (open) => set({ sidebarOpen: open }),
     setHelpOpen: (open) => set({ helpOpen: open }),
+    setCategory: (category) => set({ category }),
+    requestReply: (mode) => set({ replyRequest: { mode, nonce: Date.now() } }),
 }));

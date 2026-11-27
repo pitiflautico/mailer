@@ -12,9 +12,16 @@ export function useMailRoute(): MailRoute {
 // True while the open conversation was reached by a push from the list, so "back" can use history.
 let openedByPush = false;
 
+const onInbox = () => window.location.pathname.replace(/\/+$/, '') === '/mail';
+
 export function navigate(partial: Partial<MailRoute>, options: { replace?: boolean } = {}): void {
     const current = useMail.getState().route;
     const url = buildMailUrl({ ...current, ...partial });
+    // From other pages (settings) a full Inertia visit loads the inbox; inside the inbox it is a client-side push.
+    if (!onInbox()) {
+        router.visit(url);
+        return;
+    }
     const visit = { url, preserveState: true, preserveScroll: true };
     if (options.replace) router.replace(visit);
     else router.push(visit);
