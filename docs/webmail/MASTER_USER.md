@@ -81,9 +81,16 @@ Conectar a `127.0.0.1` es seguro aquí: el host lo fija el servidor, no el usuar
 
 ## 3. Uso
 
-- Panel `/admin` → Buzones → **Abrir en webmail** (crea la cuenta si no existe y abre `/mail`).
-- Webmail → Ajustes → Cuentas → **Buzón de MailCore (administrador)**.
-- API: `GET /mail/api/mailcore/mailboxes`, `POST /mail/api/mailcore/mailboxes/{id}/connect`.
+**Acceso de los buzones de Nebulio al webmail** (lo decide el admin, desactivado por defecto):
+
+- `/admin` → Buzones → columna **Webmail** (interruptor), filtro "Acceso webmail" y acciones en bloque "Dar / Quitar acceso al webmail".
+- El dueño entra en `/mail` con la dirección del buzón y **la misma contraseña del IMAP/SMTP** (se comprueba contra `mailboxes.password`, el hash que lee Dovecot). La primera vez se le crea su usuario PiT y su buzón queda conectado.
+- Quitar el acceso, desactivar el buzón o borrarlo corta la sesión en la siguiente petición y la conexión al buzón.
+- Un usuario de buzón solo ve su buzón: no entra en `/admin`, no abre otros buzones ni añade cuentas externas (eso es solo de admins).
+- Si ya existe un usuario PiT con esa misma dirección, el login con la contraseña del buzón se rechaza (no puede suplantar a un admin).
+- Las contraseñas de buzón anteriores al arreglo argon2id (2026-09-09) que sigan en texto plano no sirven para entrar: hay que resetearlas desde el panel.
+
+**Admins**: abren cualquier buzón desde `/admin` → Buzones → **Abrir en webmail**, o en el webmail → Ajustes → Cuentas → **Buzón de Nebulio (administrador)**. API: `GET /mail/api/mailcore/mailboxes`, `POST /mail/api/mailcore/mailboxes/{id}/connect`.
 
 ## Desarrollo
 

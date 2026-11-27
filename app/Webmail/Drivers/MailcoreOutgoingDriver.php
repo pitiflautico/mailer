@@ -4,7 +4,6 @@ namespace App\Webmail\Drivers;
 
 use App\Webmail\Contracts\MailSender;
 use App\Webmail\Contracts\OutgoingDriver;
-use App\Webmail\Contracts\RequiresAdmin;
 use App\Webmail\Senders\TransportSender;
 
 /**
@@ -12,7 +11,7 @@ use App\Webmail\Senders\TransportSender;
  * SASL) with the master user, or relays without auth when smtp.auth=false
  * (app on the same host as Postfix, or Mailpit in development).
  */
-class MailcoreOutgoingDriver implements OutgoingDriver, RequiresAdmin
+class MailcoreOutgoingDriver implements OutgoingDriver
 {
     public function __construct(
         private readonly MailcoreMasterAccess $access,

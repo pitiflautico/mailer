@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { MailShell } from '@/Components/Mail/MailShell';
@@ -767,14 +767,19 @@ function AccountsTab({
     const [dialog, setDialog] = useState<Dialog>(null);
     const close = useCallback(() => setDialog(null), []);
     const changed = () => void useMail.getState().refreshFolders();
+    const canAdd = (usePage().props.auth as { user?: { can_add_accounts?: boolean } | null } | undefined)?.user?.can_add_accounts ?? false;
 
     return (
         <>
             <div className="flex items-center justify-between px-4 py-4 sm:px-8">
-                <p className="text-sm text-[#444746]">Cuentas de correo que lees y desde las que envías.</p>
-                <PrimaryButton onClick={() => setDialog({ kind: 'add' })} disabled={presets.length === 0}>
-                    Añadir cuenta
-                </PrimaryButton>
+                <p className="text-sm text-[#444746]">
+                    {canAdd ? 'Cuentas de correo que lees y desde las que envías.' : 'Tu buzón de Nebulio. Para añadir otras cuentas, habla con el administrador.'}
+                </p>
+                {canAdd && (
+                    <PrimaryButton onClick={() => setDialog({ kind: 'add' })} disabled={presets.length === 0}>
+                        Añadir cuenta
+                    </PrimaryButton>
+                )}
             </div>
             {presetsError && <p role="alert" className="px-8 pb-2 text-sm text-red-700">{presetsError}</p>}
 

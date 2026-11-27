@@ -8,6 +8,7 @@ use App\Policies\MailAccountPolicy;
 use App\Webmail\Exceptions\ConnectionFailed;
 use App\Webmail\MailConnector;
 use App\Webmail\ProviderPresets;
+use App\Webmail\WebmailAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -122,8 +123,9 @@ class AccountController extends Controller
         $incomingDriver = $data['incoming_driver'] ?? $existing?->incoming_driver;
         $outgoingDriver = $data['outgoing_driver'] ?? $existing?->outgoing_driver;
 
-        // Master-user drivers (this server's mailboxes) are for admins only.
-        abort_unless($this->connector->driversAllowedFor($request->user(), $incomingDriver, $outgoingDriver), 403);
+        $incomingInput = $data['incoming'] ?? ($existing && $existing->incoming_driver === $incomingDriver ? $existing->incoming_config : []);
+        $outgoingInput = $data['outgoing'] ?? ($existing && $existing->outgoing_driver === $outgoingDriver ? $existing->outgoing_config : []);
+        abort_unless(app(WebmailAccess::class)->canConfigure($request->user(), $incomingDriver, (array) $incomingInput, $outgoingDriver, (array) $outgoingInput), 403);
 
         $incoming = $this->mergeConfig(
             $data['incoming'] ?? [],

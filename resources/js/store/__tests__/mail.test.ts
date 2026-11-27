@@ -3,12 +3,16 @@ import type { ConversationSummary } from '@/types/mail';
 
 const act = vi.fn();
 const folders = vi.fn().mockResolvedValue([]);
+const accounts = vi.fn().mockResolvedValue([]);
+const sync = vi.fn().mockResolvedValue(undefined);
 vi.mock('@/lib/api', () => ({
     ApiError: class ApiError extends Error {},
     api: {
         act: (...a: unknown[]) => act(...a),
         folders: () => folders(),
-        accounts: () => Promise.resolve([]),
+        accounts: () => accounts(),
+        sync: (id: number) => sync(id),
+        conversations: () => Promise.resolve({ data: [], next_cursor: null }),
     },
 }));
 
@@ -80,5 +84,18 @@ describe('optimistic actions', () => {
         act.mockRejectedValue(new Error('boom'));
         await useMail.getState().perform({ conversationIds: [1], messageIds: [1], action: 'star' });
         expect(useMail.getState().list.items[0].is_flagged).toBe(false);
+    });
+});
+
+describe('bootstrap', () => {
+    it('syncs only the accounts that were never synced (first sign-in with a mailbox)', async () => {
+        const account = (id: number, last_synced_at: string | null) => ({ id, last_synced_at }) as never;
+        accounts.mockResolvedValue([account(1, null), account(2, '2026-11-27T10:00:00Z')]);
+        sync.mockClear();
+
+        await useMail.getState().bootstrap();
+        await vi.waitFor(() => expect(sync).toHaveBeenCalled());
+
+        expect(sync.mock.calls.map((c) => c[0])).toEqual([1]);
     });
 });

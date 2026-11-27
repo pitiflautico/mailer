@@ -9,37 +9,46 @@ use App\Webmail\Exceptions\ConnectionFailed;
 use Illuminate\Auth\Access\AuthorizationException;
 
 /**
- * One-click "open this MailCore mailbox in my webmail" for admins: creates
- * (or reuses) a master-user account for the mailbox and checks it connects.
+ * Creates (or reuses) the master-user account that opens a Nebulio mailbox
+ * in a user's webmail: any mailbox for admins, their own for mailbox users.
  */
 class MailcoreAccountLinker
 {
-    public function __construct(private readonly MailConnector $connector) {}
+    public function __construct(
+        private readonly MailConnector $connector,
+        private readonly WebmailAccess $access,
+    ) {}
 
     /**
-     * @throws AuthorizationException when the user is not an admin
+     * @param  bool  $verify  log in to Dovecot before saving (admin flow); skipped at sign-in
+     *
+     * @throws AuthorizationException when the user may not open this mailbox
      * @throws ConnectionFailed when Dovecot rejects the master login
      */
-    public function link(User $admin, Mailbox $mailbox): MailAccount
+    public function link(User $user, Mailbox $mailbox, bool $verify = true): MailAccount
     {
-        if (! $this->connector->driversAllowedFor($admin, 'mailcore', 'mailcore')) {
-            throw new AuthorizationException('Solo los administradores pueden abrir buzones de MailCore.');
+        $config = ['mailbox_id' => $mailbox->id];
+
+        if (! $this->access->canConfigure($user, WebmailAccess::MAILCORE, $config, WebmailAccess::MAILCORE, $config)) {
+            throw new AuthorizationException('No tienes acceso a este buzón.');
         }
 
-        $account = $admin->mailAccounts()->firstOrNew(['email' => $mailbox->email]);
+        $account = $user->mailAccounts()->firstOrNew(['email' => $mailbox->email]);
 
         $account->fill([
             'name' => $account->exists ? $account->name : $mailbox->email,
-            'incoming_driver' => 'mailcore',
-            'incoming_config' => ['mailbox_id' => $mailbox->id],
-            'outgoing_driver' => 'mailcore',
-            'outgoing_config' => ['mailbox_id' => $mailbox->id],
+            'incoming_driver' => WebmailAccess::MAILCORE,
+            'incoming_config' => $config,
+            'outgoing_driver' => WebmailAccess::MAILCORE,
+            'outgoing_config' => $config,
         ]);
-        $account->setRelation('user', $admin);
+        $account->setRelation('user', $user);
 
-        $this->connector->store($account)->testConnection();
+        if ($verify) {
+            $this->connector->store($account)->testConnection();
+            $account->last_error = null;
+        }
 
-        $account->last_error = null;
         $account->save();
 
         return $account;

@@ -9,6 +9,7 @@ use App\Webmail\Contracts\MailStore;
 use App\Webmail\Exceptions\ConnectionFailed;
 use App\Webmail\Exceptions\HostNotAllowed;
 use App\Webmail\MailConnector;
+use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use Mockery;
@@ -33,6 +34,7 @@ class AccountsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->seed(RolesSeeder::class);
 
         $test = $this;
         $base = app(MailConnector::class);
@@ -88,7 +90,7 @@ class AccountsTest extends TestCase
 
         $presets = collect($this->actingAs($this->user())->getJson('/mail/api/providers')->assertOk()->json())->keyBy('key');
 
-        $this->assertSame(['mailcore', 'gmail', 'outlook', 'imap', 'mailjet'], $presets->keys()->all());
+        $this->assertSame(['mailcore_admin', 'mailcore', 'gmail', 'outlook', 'imap', 'mailjet'], $presets->keys()->all());
         $this->assertSame('MailCore (este servidor)', $presets['mailcore']['label']);
         $this->assertSame('mail.example.org', $presets['mailcore']['incoming']['host']);
         $this->assertSame(587, $presets['mailcore']['outgoing']['port']);
@@ -337,14 +339,34 @@ class AccountsTest extends TestCase
         $this->assertModelExists($account);
     }
 
+    public function test_non_admins_cannot_add_external_accounts_or_see_presets(): void
+    {
+        $user = $this->user('pepe@example.com', admin: false);
+
+        $this->actingAs($user)->getJson('/mail/api/providers')->assertOk()->assertExactJson([]);
+        $this->actingAs($user)->postJson('/mail/api/accounts', [
+            'name' => 'Gmail', 'email' => 'pepe@gmail.com',
+            'incoming_driver' => 'imap', 'incoming' => ['host' => 'imap.gmail.com', 'port' => 993, 'encryption' => 'ssl', 'username' => 'pepe@gmail.com', 'password' => 'x'],
+            'outgoing_driver' => 'smtp', 'outgoing' => ['host' => 'smtp.gmail.com', 'port' => 465, 'encryption' => 'ssl', 'username' => 'pepe@gmail.com', 'password' => 'x'],
+        ])->assertForbidden();
+
+        $this->assertSame(0, MailAccount::count());
+    }
+
     public function test_missing_account_is_404(): void
     {
         $this->actingAs($this->user())->deleteJson('/mail/api/accounts/999')->assertNotFound();
     }
 
-    private function user(string $email = 'ana@example.com'): User
+    /** Adding accounts is an admin feature (mailbox users get theirs at sign-in). */
+    private function user(string $email = 'ana@example.com', bool $admin = true): User
     {
-        return User::create(['name' => 'Ana', 'email' => $email, 'password' => 'secret-password', 'is_active' => true]);
+        $user = User::create(['name' => 'Ana', 'email' => $email, 'password' => 'secret-password', 'is_active' => true]);
+        if ($admin) {
+            $user->assignRole(User::ROLE_ADMIN);
+        }
+
+        return $user;
     }
 
     private function account(User $user): MailAccount

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Webmail;
 
 use App\Http\Controllers\Controller;
+use App\Webmail\Auth\MailboxAuthenticator;
+use App\Webmail\Auth\WebmailAccessDenied;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,6 +17,8 @@ use Inertia\Response;
 class AuthController extends Controller
 {
     private const MAX_ATTEMPTS = 5;
+
+    public function __construct(private readonly MailboxAuthenticator $mailboxes) {}
 
     public function show(): Response
     {
@@ -45,6 +49,10 @@ class AuthController extends Controller
         );
 
         if (! $attempt) {
+            $attempt = $this->attemptMailbox($credentials, $request->boolean('remember'), $throttleKey);
+        }
+
+        if (! $attempt) {
             RateLimiter::hit($throttleKey);
 
             throw ValidationException::withMessages([
@@ -56,6 +64,28 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         return redirect()->intended(route('mail.inbox'));
+    }
+
+    /** Nebulio mailbox sign-in: mailbox address + mailbox password, if the admin allows it. */
+    private function attemptMailbox(array $credentials, bool $remember, string $throttleKey): bool
+    {
+        try {
+            $user = $this->mailboxes->attempt($credentials['email'], $credentials['password']);
+        } catch (WebmailAccessDenied) {
+            RateLimiter::hit($throttleKey);
+
+            throw ValidationException::withMessages([
+                'email' => __('Tu buzón no tiene acceso al webmail. Pídeselo al administrador.'),
+            ]);
+        }
+
+        if ($user === null) {
+            return false;
+        }
+
+        Auth::login($user, $remember);
+
+        return true;
     }
 
     public function destroy(Request $request): RedirectResponse

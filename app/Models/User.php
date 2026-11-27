@@ -74,6 +74,15 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * The Nebulio mailbox this user signs in with (mailbox users only; null for
+     * PiT users created in the admin).
+     */
+    public function mailbox()
+    {
+        return $this->belongsTo(Mailbox::class);
+    }
+
+    /**
      * Mail accounts connected to the webmail by this user.
      */
     public function mailAccounts()

@@ -26,6 +26,8 @@ class HandleInertiaRequests extends Middleware
                     'id' => $user->id,
                     'name' => $user->name,
                     'email' => $user->email,
+                    // Adding accounts is an admin feature; mailbox users only see their own.
+                    'can_add_accounts' => $user->isAdmin(),
                 ] : null,
             ],
         ];

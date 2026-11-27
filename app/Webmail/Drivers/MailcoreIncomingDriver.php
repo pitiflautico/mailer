@@ -4,11 +4,10 @@ namespace App\Webmail\Drivers;
 
 use App\Webmail\Contracts\IncomingDriver;
 use App\Webmail\Contracts\MailStore;
-use App\Webmail\Contracts\RequiresAdmin;
 use App\Webmail\Stores\ImapStore;
 
-/** Opens any mailbox of this server through the Dovecot master user (admins only). */
-class MailcoreIncomingDriver implements IncomingDriver, RequiresAdmin
+/** Opens any mailbox of this server through the Dovecot master user (access rules in WebmailAccess). */
+class MailcoreIncomingDriver implements IncomingDriver
 {
     public function __construct(private readonly MailcoreMasterAccess $access) {}
 

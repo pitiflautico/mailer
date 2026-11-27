@@ -16,6 +16,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Support\Collection;
 
 class MailboxResource extends Resource
 {
@@ -139,6 +140,11 @@ class MailboxResource extends Resource
                         Forms\Components\Toggle::make('can_receive')
                             ->label('Puede Recibir')
                             ->default(true),
+
+                        Forms\Components\Toggle::make('webmail_access')
+                            ->label('Acceso webmail (PiT)')
+                            ->helperText('El dueño entra en /mail con este correo y la contraseña del buzón.')
+                            ->default(false),
                     ])
                     ->columns(3),
 
@@ -198,6 +204,10 @@ class MailboxResource extends Resource
                     ->label('Activo')
                     ->boolean(),
 
+                Tables\Columns\ToggleColumn::make('webmail_access')
+                    ->label('Webmail')
+                    ->tooltip('Permitir entrar en el webmail PiT con este buzón'),
+
                 Tables\Columns\IconColumn::make('can_send')
                     ->label('Enviar')
                     ->boolean()
@@ -255,6 +265,9 @@ class MailboxResource extends Resource
 
                 Tables\Filters\TernaryFilter::make('can_send')
                     ->label('Puede Enviar'),
+
+                Tables\Filters\TernaryFilter::make('webmail_access')
+                    ->label('Acceso webmail'),
             ])
             ->actions([
                 Tables\Actions\Action::make('open_in_webmail')
@@ -400,6 +413,18 @@ class MailboxResource extends Resource
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\BulkAction::make('grant_webmail')
+                        ->label('Dar acceso al webmail')
+                        ->icon('heroicon-o-envelope-open')
+                        ->action(fn (Collection $records) => Mailbox::whereKey($records->modelKeys())->update(['webmail_access' => true]))
+                        ->deselectRecordsAfterCompletion(),
+                    Tables\Actions\BulkAction::make('revoke_webmail')
+                        ->label('Quitar acceso al webmail')
+                        ->icon('heroicon-o-no-symbol')
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->action(fn (Collection $records) => Mailbox::whereKey($records->modelKeys())->update(['webmail_access' => false]))
+                        ->deselectRecordsAfterCompletion(),
                     Tables\Actions\DeleteBulkAction::make(),
                 ]),
             ]);

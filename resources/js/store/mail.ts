@@ -64,7 +64,8 @@ interface MailState {
     select: (action: SelectionAction) => void;
     setCursor: (id: ID | null) => void;
     perform: (options: PerformOptions) => Promise<boolean>;
-    sync: () => Promise<void>;
+    /** Syncs the given accounts, or those of the current route when omitted. */
+    sync: (only?: Account[]) => Promise<void>;
 }
 
 const emptyList = (key = ''): ListState => ({ key, items: [], nextCursor: null, status: 'idle', error: null });
@@ -108,6 +109,10 @@ export const useMail = create<MailState>()((set, get) => ({
         try {
             const [accounts, folders] = await Promise.all([api.accounts(), api.folders()]);
             set({ accounts, folders, bootstrapped: true, bootError: null });
+            // A just-connected account (first sign-in with a mailbox, or one an admin
+            // just added) has no cache yet: fetch it now instead of waiting for cron.
+            const neverSynced = accounts.filter((a) => a.last_synced_at === null);
+            if (neverSynced.length > 0) void get().sync(neverSynced);
         } catch (e) {
             set({ bootstrapped: true, bootError: errorMessage(e) });
         }
@@ -247,11 +252,11 @@ export const useMail = create<MailState>()((set, get) => ({
         }
     },
 
-    sync: async () => {
+    sync: async (only) => {
         const { accounts, route } = get();
         if (get().syncing) return;
         set({ syncing: true });
-        const targets = route.accountId ? accounts.filter((a) => a.id === route.accountId) : accounts;
+        const targets = only ?? (route.accountId ? accounts.filter((a) => a.id === route.accountId) : accounts);
         try {
             const results = await Promise.allSettled(targets.map((a) => api.sync(a.id)));
             const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');

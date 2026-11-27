@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useId, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react';
 
 /**
@@ -8,7 +8,9 @@ import { useEffect, useId, useRef, useState, type FormEvent, type InputHTMLAttri
 export default function Login() {
     const form = useForm({ email: '', password: '', remember: true });
     const [step, setStep] = useState<'email' | 'password'>('email');
-    const [emailError, setEmailError] = useState<string | null>(null);
+    // An error that arrived with the redirect (e.g. "access revoked") rather than from this form.
+    const initialError = (usePage().props.errors as Record<string, string> | undefined)?.email ?? null;
+    const [emailError, setEmailError] = useState<string | null>(initialError);
     const [showPassword, setShowPassword] = useState(false);
 
     const serverError = form.errors.email ?? form.errors.password ?? null;

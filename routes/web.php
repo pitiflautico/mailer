@@ -4,6 +4,7 @@ use App\Http\Controllers\ConsentController;
 use App\Http\Controllers\HealthCheckController;
 use App\Http\Controllers\UnsubscribeController;
 use App\Http\Controllers\Webmail\AuthController as WebmailAuthController;
+use App\Http\Middleware\EnsureWebmailAccess;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -40,7 +41,7 @@ Route::middleware(HandleInertiaRequests::class)
             Route::post('/login', [WebmailAuthController::class, 'store'])->name('login.store');
         });
 
-        Route::middleware('auth')->group(function () {
+        Route::middleware(['auth', EnsureWebmailAccess::class])->group(function () {
             Route::get('/', fn () => Inertia::render('Mail/Inbox'))->name('inbox');
             Route::post('/logout', [WebmailAuthController::class, 'destroy'])->name('logout');
 
